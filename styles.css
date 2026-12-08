@@ -263,7 +263,7 @@ body[data-theme="winter"] .forest-mist-a, body[data-theme="winter"] .forest-mist
 }
 .path-node:disabled { cursor: default; }
 .path-node-circle {
-  width: 42px; height: 42px; border-radius: 50%;
+  width: clamp(25px, 6.9cqw, 48px); height: clamp(25px, 6.9cqw, 48px); border-radius: 50%;
   display: grid; place-items: center;
   background: radial-gradient(circle at 35% 30%, #fff3bf, #ffd84a 55%, #e8a800 100%);
   border: 2px solid rgba(255,255,255,0.95);
@@ -285,20 +285,20 @@ body[data-theme="winter"] .forest-mist-a, body[data-theme="winter"] .forest-mist
   box-shadow: 0 0 0 4px rgba(255,216,74,0.45), 0 0 24px rgba(255,216,74,0.45), 0 8px 20px rgba(40,20,0,0.35);
 }
 .path-node-num {
-  font-size: 1.05rem; font-weight: 900; color: #5a3200;
+  font-size: clamp(0.72rem, 3.1cqw, 1.15rem); font-weight: 900; color: #5a3200;
   text-shadow: 0 1px 0 rgba(255,255,255,0.5);
   line-height: 1;
 }
 .path-node.is-locked .path-node-num { color: #3b3f45; }
 .path-node.is-done .path-node-num { color: #1f5a10; }
 .path-node-stars {
-  display: flex; gap: 1px; font-size: 0.62rem; line-height: 1;
+  display: flex; gap: 1px; font-size: clamp(0.5rem, 2.3cqw, 0.66rem); line-height: 1;
   color: rgba(255,255,255,0.35); text-shadow: 0 1px 3px rgba(0,0,0,0.5);
   margin-top: -5px; padding: 1px 5px; border-radius: 999px;
   background: rgba(28, 18, 12, 0.55);
 }
 .path-node-stars .earned { color: #ffd84a; text-shadow: 0 0 8px rgba(255,216,74,0.6), 0 1px 3px rgba(0,0,0,0.5); }
-.path-node-lock { position: absolute; top: -2px; right: -2px; font-size: 1rem; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.5)); }
+.path-node-lock { position: absolute; top: -4px; right: -4px; font-size: clamp(0.7rem, 2.9cqw, 1rem); filter: drop-shadow(0 1px 2px rgba(0,0,0,0.5)); }
 
 .path-tree {
   position: absolute; transform: translate(-50%, -50%);
@@ -307,16 +307,17 @@ body[data-theme="winter"] .forest-mist-a, body[data-theme="winter"] .forest-mist
   color: var(--text);
 }
 .path-tree-icon {
-  font-size: 2.05rem; line-height: 1;
+  font-size: calc(clamp(32px, 10.5cqw, 58px) * var(--tree-scale, 1)); line-height: 1;
   filter: drop-shadow(0 5px 10px rgba(0,0,0,0.4));
   transition: filter .4s, transform .4s;
 }
 .path-tree.is-closed .path-tree-icon { filter: grayscale(0.65) brightness(0.85) drop-shadow(0 5px 10px rgba(0,0,0,0.4)); }
+.path-tree:disabled { opacity: 1; }
 .path-tree.is-open .path-tree-icon { filter: drop-shadow(0 0 12px rgba(150,255,160,0.7)) drop-shadow(0 5px 10px rgba(0,0,0,0.3)); animation: treeGlow 2.6s ease-in-out infinite; }
 .path-tree:hover .path-tree-icon { transform: scale(1.1); }
 @keyframes treeGlow { 0%,100%{ transform: scale(1); } 50%{ transform: scale(1.07); } }
 .path-tree-label {
-  position: absolute; left: calc(50% + 17px); top: 50%; transform: translateY(-50%);
+  position: absolute; left: calc(100% + 6px); top: 50%; transform: translateY(-50%);
   padding: 4px 10px; border-radius: 999px;
   background: rgba(20, 45, 25, 0.78); border: 1px solid rgba(180, 255, 190, 0.28);
   color: #d8ffdc; font-size: 0.7rem; font-weight: 800; white-space: nowrap;
@@ -371,11 +372,6 @@ body:has(#screen-path.active) #app { padding: 0; max-width: none; }
 
 @media (max-width: 720px) {
   .garden-path { min-height: 0; border-radius: 0; }
-  .path-node-circle { width: 36px; height: 36px; border-width: 2px; }
-  .path-node-num { font-size: 0.92rem; }
-  .path-node-stars { font-size: 0.55rem; margin-top: -4px; }
-  .path-tree-icon { font-size: 1.75rem; }
-  .path-tree-label { font-size: 0.62rem; padding: 3px 8px; white-space: normal; max-width: 110px; }
 }
 
 .garden-tabs { display: flex; gap: 8px; padding: 16px 22px 0; flex-wrap: wrap; }
@@ -1046,47 +1042,124 @@ body:has(#screen-game.active) .main-nav { opacity: 0; pointer-events: none; tran
 .garden-decor {
   position: absolute; inset: 0; z-index: 1;
   pointer-events: none; overflow: hidden;
-  --tree-w: clamp(58px, 11vw, 132px);
-  --bed-w: clamp(84px, 14vw, 158px);
 }
 .garden-path-nodes { z-index: 2; }
 
-/* --- trees --- */
-.decor-tree {
-  position: absolute;
-  width: calc(var(--tree-w) * var(--s, 1));
-  transform: translate(-50%, -76%);
-  filter: drop-shadow(0 8px 10px rgba(20, 50, 20, 0.28));
+/* --- image-based map: blurred backdrop + scrolling scene --- */
+.garden-backdrop {
+  position: absolute; inset: -28px; z-index: 0;
+  background-position: center; background-size: cover; background-repeat: no-repeat;
+  filter: blur(16px) brightness(0.7) saturate(1.15);
 }
-.tree-svg {
-  display: block; width: 100%; height: auto;
-  transform-origin: 50% 100%;
-  animation: treeSway var(--dur, 5.5s) ease-in-out infinite alternate;
-  animation-delay: calc(var(--i, 0) * -0.8s);
+.garden-backdrop::after {
+  content: ""; position: absolute; inset: 0;
+  background: rgba(14, 30, 16, 0.4);
 }
-@keyframes treeSway { from { transform: rotate(-1.6deg); } to { transform: rotate(1.6deg); } }
+.garden-scroll {
+  position: absolute; inset: 0; z-index: 1;
+  overflow-y: auto; overflow-x: hidden;
+  display: flex;
+  container-type: size;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.garden-scroll::-webkit-scrollbar { display: none; }
+.garden-scene {
+  position: relative; margin: auto; flex: 0 0 auto;
+  width: 100%;
+  width: min(100%, calc(100cqh * 0.5625));
+  aspect-ratio: 1584 / 2816;
+  overflow: hidden;
+  background: #24401f;
+  box-shadow: 0 0 48px rgba(0, 0, 0, 0.5);
+  container-type: size;
+}
 
-/* --- flower beds --- */
-.decor-bed {
-  position: absolute;
-  width: calc(var(--bed-w) * var(--s, 1));
-  transform: translate(-50%, -50%);
-  filter: drop-shadow(0 6px 8px rgba(30, 50, 20, 0.25));
+/* --- flowers: wind wave rolling through the garden --- */
+.garden-flowers { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.flower-band { position: absolute; inset: 0; }
+.flower-band-move {
+  position: absolute; inset: 0;
+  transform-origin: 50% var(--origin, 100%);
+  animation: flowerBandSway var(--dur, 4.2s) ease-in-out infinite alternate;
+  animation-delay: calc(var(--i, 0) * -0.62s);
+  will-change: transform;
 }
-.bed-svg {
+.flower-band-img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+@keyframes flowerBandSway {
+  from { transform: translateY(-1.4px) rotate(-0.2deg); }
+  to   { transform: translateY(1.4px) rotate(0.2deg); }
+}
+
+/* --- golden progression trail --- */
+.path-trail {
+  position: absolute; inset: 0; z-index: 1;
+  width: 100%; height: 100%;
+  pointer-events: none; overflow: visible;
+}
+.trail-base {
+  fill: none; stroke: rgba(255, 255, 255, 0.55);
+  stroke-width: 9; stroke-dasharray: 24 20; stroke-linecap: round;
+}
+.trail-done {
+  fill: none; stroke: url(#trailGold);
+  stroke-width: 13; stroke-linecap: round;
+  filter: drop-shadow(0 0 5px rgba(255, 199, 70, 0.85));
+  transition: stroke-dashoffset 1.5s cubic-bezier(0.35, 0, 0.2, 1) 0.3s;
+}
+
+/* --- heroine standing on the current level --- */
+.path-hero {
+  position: absolute; z-index: 4;
+  width: clamp(24px, 8.5cqw, 46px);
+  transform: translate(calc(-50% + 30px), calc(-100% + 18px));
+  transition: left 0.95s cubic-bezier(0.4, 1.25, 0.5, 1), top 0.95s cubic-bezier(0.4, 1.25, 0.5, 1);
+  pointer-events: none;
+}
+.path-hero-body {
+  display: block; transform-origin: 50% 100%;
+  animation: heroIdle 2.8s ease-in-out infinite alternate;
+}
+.path-hero.is-moving .path-hero-body { animation: heroHop 0.95s cubic-bezier(0.4, 1.4, 0.5, 1); }
+.path-hero-img {
   display: block; width: 100%; height: auto;
-  transform-origin: 50% 88%;
-  animation: bedSway 6.5s ease-in-out infinite alternate;
-  animation-delay: calc(var(--i, 0) * -0.9s);
+  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.35));
 }
-@keyframes bedSway { from { transform: rotate(-0.8deg); } to { transform: rotate(0.8deg); } }
-.bed-svg .flower {
-  transform-box: fill-box;
-  transform-origin: 50% 100%;
-  animation: bedFlowerSway 2.9s ease-in-out infinite alternate;
-  animation-delay: calc(var(--fi, 0) * -0.37s);
+.path-hero-shadow {
+  position: absolute; left: 50%; bottom: -3px; transform: translateX(-50%);
+  width: 78%; height: 9px; border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.38), rgba(0, 0, 0, 0) 70%);
 }
-@keyframes bedFlowerSway { from { transform: rotate(-4.5deg); } to { transform: rotate(4.5deg); } }
+@keyframes heroIdle { from { transform: translateY(0) rotate(-1.2deg); } to { transform: translateY(-3px) rotate(1.4deg); } }
+@keyframes heroHop {
+  0% { transform: translateY(0) scale(1); }
+  35% { transform: translateY(-15px) scale(1.05); }
+  70% { transform: translateY(0) scale(0.96); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+/* --- forward / back arrows --- */
+.path-nav {
+  position: absolute; z-index: 30;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  width: 48px; height: 48px; border-radius: 50%;
+  display: grid; place-items: center;
+  font-size: 1.7rem; font-weight: 900; line-height: 1;
+  color: #fff; cursor: pointer;
+  background: rgba(18, 32, 20, 0.72);
+  border: 1.5px solid rgba(255, 255, 255, 0.4);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  backdrop-filter: blur(6px);
+  transition: transform 0.15s, opacity 0.2s, background 0.2s;
+}
+.path-nav:hover:not(:disabled) { background: rgba(36, 58, 40, 0.88); }
+.path-nav:active:not(:disabled) { transform: scale(0.9); }
+.path-nav:disabled { opacity: 0.35; cursor: default; }
+.path-nav-prev { left: 14px; }
+.path-nav-next { right: 14px; }
+
+/* --- birds fly over the whole map screen --- */
+.garden-sky { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
 
 /* --- butterflies --- */
 .decor-bfly {

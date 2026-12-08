@@ -1,11 +1,11 @@
-import { LEVELS, UPGRADES, GARDENS, TILE_TYPES, STORY_INTRO } from "./data.js?v=42";
+import { LEVELS, UPGRADES, GARDENS, TILE_TYPES, STORY_INTRO } from "./data.js?v=43";
 import {
   loadState, saveState, totalStarsEarned, starBank, starsSpent,
   isLevelUnlocked, recordLevelResult, buildUpgrade,
   getBoosterCount, spendBooster, addBoosters,
   canClaimDailyReward, claimDailyReward, isLocationRewardClaimed, claimLocationReward
-} from "./state.js?v=42";
-import { GameEngine, SIZE } from "./engine.js?v=42";
+} from "./state.js?v=43";
+import { GameEngine, SIZE } from "./engine.js?v=43";
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -388,97 +388,35 @@ function renderTopbar() {
   if (el.textContent !== val) { el.textContent = val; bumpEl(el); }
 }
 
-// ---------- Garden decor (Сад Чудес: деревья, цветники, птицы, бабочки) ----------
-const GARDEN_TREES = [
-  { x: 5, y: 93, s: 1.0, k: "round" },
-  { x: 16.5, y: 77, s: 0.78, k: "pine" },
-  { x: 6, y: 61, s: 0.94, k: "round" },
-  { x: 17.5, y: 45, s: 0.72, k: "pine" },
-  { x: 7, y: 28, s: 0.9, k: "round" },
-  { x: 20.5, y: 11, s: 0.66, k: "pine" },
-  { x: 88, y: 91, s: 0.96, k: "round" },
-  { x: 79, y: 74, s: 0.76, k: "pine" },
-  { x: 93, y: 58, s: 1.0, k: "round" },
-  { x: 84, y: 42, s: 0.72, k: "pine" },
-  { x: 89, y: 24, s: 0.9, k: "round" },
-  { x: 75.5, y: 8, s: 0.64, k: "pine" }
+// ---------- Garden map (Сад Чудес): живой сад поверх нового фона ----------
+const GARDEN_IMG_W = 1080;
+const GARDEN_IMG_H = 1920;
+// Центральная линия дорожки, автоматически найденная по изображению (px, снизу вверх)
+const GARDEN_PATH_POLY = [
+  [570, 1682], [520, 1648], [476, 1596], [552, 1478], [552, 1436], [608, 1380],
+  [610, 1310], [636, 1282], [636, 1250], [606, 1220], [606, 1144], [460, 998],
+  [462, 916], [482, 906], [486, 868], [500, 854], [566, 830], [566, 790],
+  [584, 772], [584, 740], [616, 716], [616, 684], [658, 624], [656, 600],
+  [600, 546], [598, 504], [570, 476], [570, 454], [516, 412], [518, 398],
+  [496, 376], [500, 224], [458, 182], [458, 66], [442, 50], [436, 8]
 ];
-const GARDEN_BEDS = [
-  { x: 24, y: 83, s: 0.9 },
-  { x: 33, y: 68.5, s: 0.8 },
-  { x: 22, y: 52, s: 0.85 },
-  { x: 31.5, y: 35.5, s: 0.78 },
-  { x: 20, y: 19, s: 0.82 },
-  { x: 74, y: 84, s: 0.85 },
-  { x: 77, y: 66.5, s: 0.8 },
-  { x: 70.5, y: 49.5, s: 0.85 },
-  { x: 83, y: 34.5, s: 0.78 },
-  { x: 75, y: 19.5, s: 0.8 },
-  { x: 68.5, y: 9.5, s: 0.75 }
+// 14 уровней: равные дуговые шаги по дорожке (снизу вверх)
+const GARDEN_PATH_NODES = [
+  [536.2, 1659], [503.4, 1553.5], [556.5, 1431.5], [609.9, 1314.6],
+  [606, 1199], [547.1, 1085.1], [460.4, 983], [493.6, 860.4],
+  [579.4, 776.6], [631.9, 661.3], [606.6, 552.4], [549.9, 438.4],
+  [497.3, 326], [474.4, 198.4]
 ];
-const GARDEN_BFLIES = [
-  { x: 31, y: 79 },
-  { x: 74.5, y: 60 },
-  { x: 30.5, y: 30 }
-];
+const GARDEN_PATH_TREE = [458, 75.2];
+// Крупные цветочные кластеры — на них кружатся бабочки
+const GARDEN_BUTTERFLIES = [[644.7, 1472], [961.8, 1819], [133.7, 1691.5]];
 const GARDEN_BIRDS = [
   { y: 11, size: 44, dur: 21, delay: 0, rtl: false },
   { y: 6.5, size: 32, dur: 27, delay: -9, rtl: true },
   { y: 15.5, size: 38, dur: 24, delay: -16, rtl: false },
   { y: 4, size: 26, dur: 31, delay: -22, rtl: true }
 ];
-
-const GARDEN_ROUND_TREE = `
-<svg class="tree-svg" viewBox="0 0 100 130" xmlns="http://www.w3.org/2000/svg">
-  <ellipse cx="50" cy="121" rx="30" ry="7" fill="rgba(18,44,20,.28)"/>
-  <path d="M45 119 V70 q0-9 5-14 q5 5 5 14 v49 z" fill="#8a5a30"/>
-  <path d="M50 88 L33 73 M50 81 L67 69" stroke="#8a5a30" stroke-width="6" stroke-linecap="round" fill="none"/>
-  <circle cx="50" cy="46" r="30" fill="#3fa34f"/>
-  <circle cx="26" cy="63" r="20" fill="#37904a"/>
-  <circle cx="74" cy="63" r="20" fill="#46ad5a"/>
-  <circle cx="40" cy="33" r="16" fill="#57bd69"/>
-  <circle cx="65" cy="41" r="13" fill="#52b565"/>
-  <circle cx="33" cy="52" r="9" fill="#6bcf7c" opacity=".65"/>
-  <circle cx="58" cy="57" r="7" fill="#2f8f4e" opacity=".55"/>
-  <circle cx="43" cy="55" r="4" fill="#ff6b8a"/>
-  <circle cx="62" cy="50" r="3.5" fill="#ff6b8a"/>
-  <circle cx="30" cy="66" r="3.5" fill="#ffd84a"/>
-</svg>`;
-
-const GARDEN_PINE_TREE = `
-<svg class="tree-svg" viewBox="0 0 100 130" xmlns="http://www.w3.org/2000/svg">
-  <ellipse cx="50" cy="121" rx="26" ry="6" fill="rgba(18,44,20,.28)"/>
-  <rect x="45" y="96" width="10" height="24" rx="3" fill="#8a5a30"/>
-  <path d="M50 12 L72 50 H28 Z" fill="#2f8f4e"/>
-  <path d="M50 38 L78 82 H22 Z" fill="#38a25b"/>
-  <path d="M50 62 L85 106 H15 Z" fill="#2f8f4e"/>
-  <path d="M50 12 L61 30 H50 Z" fill="#4bb86e" opacity=".6"/>
-  <path d="M50 38 L58 54 H50 Z" fill="#4bb86e" opacity=".45"/>
-  <circle cx="36" cy="96" r="3" fill="#ff6b8a"/>
-  <circle cx="64" cy="90" r="3" fill="#ffd84a"/>
-</svg>`;
-
-const GARDEN_BED_COLORS = ["#ff7eb8", "#ffd84a", "#b59cff", "#ff9f43", "#ffffff", "#7ee8c7"];
-function gardenBedSvg(seed) {
-  let flowers = "";
-  for (let i = 0; i < 9; i++) {
-    const fx = 14 + i * 13 + ((i + seed) % 2 ? 3 : -3);
-    const fy = 26 + ((i + seed) % 3) * 5;
-    const mid = Math.round((fy + 6 + 51) / 2);
-    const c = GARDEN_BED_COLORS[(i + seed) % GARDEN_BED_COLORS.length];
-    flowers += `<g class="flower" style="--fi:${i}">
-      <path d="M${fx} ${fy + 6} Q${fx + 3} ${mid} ${fx + 1} 51" stroke="#3f9e4f" stroke-width="3" fill="none" stroke-linecap="round"/>
-      <circle cx="${fx}" cy="${fy}" r="6.2" fill="${c}"/>
-      <circle cx="${fx}" cy="${fy}" r="2.6" fill="#ffe27a"/>
-    </g>`;
-  }
-  return `<svg class="bed-svg" viewBox="0 0 130 64" xmlns="http://www.w3.org/2000/svg">
-    <ellipse cx="65" cy="54" rx="60" ry="9" fill="#59401f"/>
-    <ellipse cx="65" cy="50" rx="60" ry="8" fill="#7a5733"/>
-    <ellipse cx="65" cy="47" rx="58" ry="6" fill="#8d6a44"/>
-    ${flowers}
-  </svg>`;
-}
+const FLOWER_BANDS = 7;
 
 const GARDEN_BFLY_SVG = `
 <svg class="bfly-svg" viewBox="0 0 40 32" xmlns="http://www.w3.org/2000/svg">
@@ -501,45 +439,113 @@ const GARDEN_BIRD_SVG = `
   <ellipse cx="24" cy="13.5" rx="4.5" ry="2.6" fill="#333d54"/>
 </svg>`;
 
-function buildGardenDecor() {
+let pathFocusId = null;
+let lastCenteredIdx = null;
+let pathHeroEl = null;
+
+function pctX(px) { return ((px / GARDEN_IMG_W) * 100).toFixed(3) + "%"; }
+function pctY(px) { return ((px / GARDEN_IMG_H) * 100).toFixed(3) + "%"; }
+
+// Длина дуги дорожки до точки: проекция на полилинию
+function trailLenAt(target) {
+  const P = GARDEN_PATH_POLY;
+  let acc = 0, bestD = Infinity, bestL = 0;
+  for (let i = 0; i < P.length - 1; i++) {
+    const x1 = P[i][0], y1 = P[i][1], x2 = P[i + 1][0], y2 = P[i + 1][1];
+    const dx = x2 - x1, dy = y2 - y1;
+    const len = Math.hypot(dx, dy);
+    let t = len ? ((target[0] - x1) * dx + (target[1] - y1) * dy) / (len * len) : 0;
+    t = Math.max(0, Math.min(1, t));
+    const d = Math.hypot(target[0] - (x1 + dx * t), target[1] - (y1 + dy * t));
+    if (d < bestD) { bestD = d; bestL = acc + len * t; }
+    acc += len;
+  }
+  return bestL;
+}
+
+// Золотая тропа: пройденная часть дорожки светится и продлевается при прогрессе
+function buildPathTrail(litPt) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("class", "path-trail");
+  svg.setAttribute("viewBox", `0 0 ${GARDEN_IMG_W} ${GARDEN_IMG_H}`);
+  svg.setAttribute("aria-hidden", "true");
+  const pts = GARDEN_PATH_POLY.map((p) => p.join(",")).join(" ");
+  svg.innerHTML =
+    '<defs><linearGradient id="trailGold" x1="0" y1="1" x2="0" y2="0">' +
+    '<stop offset="0" stop-color="#ff9f3d"/><stop offset=".55" stop-color="#ffd84a"/>' +
+    '<stop offset="1" stop-color="#fff3ae"/></linearGradient></defs>' +
+    `<polyline class="trail-base" points="${pts}"/>` +
+    `<polyline class="trail-done" points="${pts}"/>`;
+  const done = svg.querySelector(".trail-done");
+  // длина полилинии считаем сами: SVG ещё не в DOM, getTotalLength недоступен
+  let total = 0;
+  for (let i = 0; i < GARDEN_PATH_POLY.length - 1; i++) {
+    total += Math.hypot(GARDEN_PATH_POLY[i + 1][0] - GARDEN_PATH_POLY[i][0], GARDEN_PATH_POLY[i + 1][1] - GARDEN_PATH_POLY[i][1]);
+  }
+  const lit = litPt ? trailLenAt(litPt) : 0;
+  done.style.strokeDasharray = String(total);
+  done.style.strokeDashoffset = String(total);
+  // два кадра: первый рисует пустую тропу, второй плавно её заполняет
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    done.style.strokeDashoffset = String(Math.max(0, total - lit));
+  }));
+  return svg;
+}
+
+// Слой цветов, разрезанный на полосы: каждая полоса мягко качается —
+// по саду пробегает волна ветра
+function buildFlowerBands() {
+  const wrap = document.createElement("div");
+  wrap.className = "garden-flowers";
+  wrap.setAttribute("aria-hidden", "true");
+  const N = FLOWER_BANDS;
+  for (let i = 0; i < N; i++) {
+    const band = document.createElement("div");
+    band.className = "flower-band";
+    const top = ((i * 100) / N).toFixed(4);
+    const bot = (((N - 1 - i) * 100) / N).toFixed(4);
+    const topCl = i === 0 ? "0px" : `calc(${top}% - 6px)`;
+    const botCl = i === N - 1 ? "0px" : `calc(${bot}% - 6px)`;
+    band.style.clipPath = `inset(${topCl} 0 ${botCl} 0)`;
+    const mv = document.createElement("div");
+    mv.className = "flower-band-move";
+    mv.style.setProperty("--i", String(i));
+    mv.style.setProperty("--origin", (((i + 1) * 100) / N).toFixed(2) + "%");
+    mv.style.setProperty("--dur", (3.9 + (i % 3) * 0.55).toFixed(2) + "s");
+    const img = document.createElement("img");
+    img.className = "flower-band-img";
+    img.src = "./img/garden-flowers.webp?v=1";
+    img.alt = "";
+    mv.appendChild(img);
+    band.appendChild(mv);
+    wrap.appendChild(band);
+  }
+  return wrap;
+}
+
+function buildGardenButterflies() {
   const wrap = document.createElement("div");
   wrap.className = "garden-decor";
   wrap.setAttribute("aria-hidden", "true");
-
-  GARDEN_TREES.forEach((t, i) => {
-    const el = document.createElement("div");
-    el.className = "decor-tree";
-    el.style.left = t.x + "%";
-    el.style.top = t.y + "%";
-    el.style.setProperty("--s", String(t.s));
-    el.style.setProperty("--i", String(i));
-    el.style.setProperty("--dur", (4.4 + (i % 5) * 0.7).toFixed(2) + "s");
-    el.innerHTML = t.k === "pine" ? GARDEN_PINE_TREE : GARDEN_ROUND_TREE;
-    wrap.appendChild(el);
-  });
-
-  GARDEN_BEDS.forEach((b, i) => {
-    const el = document.createElement("div");
-    el.className = "decor-bed";
-    el.style.left = b.x + "%";
-    el.style.top = b.y + "%";
-    el.style.setProperty("--s", String(b.s));
-    el.style.setProperty("--i", String(i));
-    el.innerHTML = gardenBedSvg(i);
-    wrap.appendChild(el);
-  });
-
-  GARDEN_BFLIES.forEach((b, i) => {
+  GARDEN_BUTTERFLIES.forEach((b, i) => {
     const el = document.createElement("div");
     el.className = "decor-bfly";
-    el.style.left = b.x + "%";
-    el.style.top = b.y + "%";
+    el.style.left = pctX(b[0]);
+    el.style.top = pctY(b[1]);
     el.style.setProperty("--i", String(i));
     el.innerHTML = GARDEN_BFLY_SVG;
     wrap.appendChild(el);
   });
+  return wrap;
+}
 
-  GARDEN_BIRDS.forEach((b, i) => {
+// Птицы летят поверх всего экрана карты
+function buildGardenSky() {
+  const wrap = document.createElement("div");
+  wrap.className = "garden-sky";
+  wrap.setAttribute("aria-hidden", "true");
+  GARDEN_BIRDS.forEach((b) => {
     const el = document.createElement("div");
     el.className = "decor-bird" + (b.rtl ? " bird-rtl" : "");
     el.style.top = b.y + "%";
@@ -550,43 +556,103 @@ function buildGardenDecor() {
     el.innerHTML = `<div class="bird-flip">${GARDEN_BIRD_SVG}</div>`;
     wrap.appendChild(el);
   });
-
   return wrap;
+}
+
+function getOrCreateHero() {
+  if (!pathHeroEl) {
+    pathHeroEl = document.createElement("div");
+    pathHeroEl.className = "path-hero";
+    pathHeroEl.setAttribute("aria-hidden", "true");
+    pathHeroEl.innerHTML =
+      '<span class="path-hero-shadow"></span>' +
+      '<span class="path-hero-body"><img class="path-hero-img" src="./img/npc.png" alt=""></span>';
+  }
+  return pathHeroEl;
+}
+
+// Героиня стоит на текущем уровне; при прогрессе плавно перешагивает вперёд
+function placeHero(container, idx) {
+  const hero = getOrCreateHero();
+  const p = GARDEN_PATH_NODES[idx] || GARDEN_PATH_NODES[0];
+  const left = pctX(p[0]);
+  const top = pctY(p[1]);
+  const prevLeft = hero.style.left;
+  const prevTop = hero.style.top;
+  container.appendChild(hero);
+  void hero.offsetWidth; // закрепить прежнюю позицию как базу для перехода
+  hero.style.left = left;
+  hero.style.top = top;
+  const moved = prevLeft !== "" && (prevLeft !== left || prevTop !== top);
+  if (moved) {
+    hero.classList.remove("is-moving");
+    void hero.offsetWidth;
+    hero.classList.add("is-moving");
+    clearTimeout(hero._moveTimer);
+    hero._moveTimer = setTimeout(() => hero.classList.remove("is-moving"), 1000);
+  }
+}
+
+function centerOnNode(scroll, idx, smooth) {
+  const node = scroll.querySelector(`.path-node[data-idx="${idx}"]`);
+  if (!node || !scroll.clientHeight) return;
+  const sRect = scroll.getBoundingClientRect();
+  const nRect = node.getBoundingClientRect();
+  const target = scroll.scrollTop + (nRect.top + nRect.height / 2) - (sRect.top + sRect.clientHeight / 2);
+  const max = Math.max(0, scroll.scrollHeight - scroll.clientHeight);
+  scroll.scrollTo({ top: Math.min(Math.max(0, target), max), behavior: smooth ? "smooth" : "auto" });
 }
 
 function renderGardenPath(levels) {
   const wrap = document.createElement("div");
   wrap.className = "garden-path";
 
+  // размытый фон по бокам от карты
+  const backdrop = document.createElement("div");
+  backdrop.className = "garden-backdrop";
+  backdrop.style.backgroundImage = "url('./img/garden-map.jpg?v=1')";
+  wrap.appendChild(backdrop);
+
+  const scroll = document.createElement("div");
+  scroll.className = "garden-scroll";
+
+  const scene = document.createElement("div");
+  scene.className = "garden-scene";
+
   const bg = document.createElement("div");
   bg.className = "garden-path-bg";
-  bg.style.backgroundImage = "url('./img/garden-map-bg.png?v=2')";
-  wrap.appendChild(bg);
+  bg.style.backgroundImage = "url('./img/garden-map.jpg?v=1')";
+  scene.appendChild(bg);
 
-  wrap.appendChild(buildGardenDecor());
+  scene.appendChild(buildFlowerBands());
+  scene.appendChild(buildGardenButterflies());
+
+  // текущий уровень = первый непрошитый
+  const cur = levels.find((l) => isLevelUnlocked(l.id, state) && (state.starsEarned[l.id] || 0) === 0) ||
+    levels[levels.length - 1];
+  const curIdx = Math.max(0, levels.indexOf(cur));
+  const doneIdx = levels.reduce((m, l, i) => ((state.starsEarned[l.id] || 0) > 0 ? i : m), -1);
+  const doneCount = doneIdx + 1;
+  // последний уровень достигнут (13 из 14 пройдены) → древо-портал открыт
+  const bigTree = doneCount >= levels.length - 1;
+  pathFocusId = cur.id;
+
+  const litPt = bigTree ? GARDEN_PATH_TREE : (doneIdx >= 0 ? GARDEN_PATH_NODES[doneIdx] : null);
+  scene.appendChild(buildPathTrail(litPt));
 
   const path = document.createElement("div");
   path.className = "garden-path-nodes";
 
-  // Equal-arc positions along the path centerline (bottom -> top), 14 levels,
-  // relaxed so circles+stars never overlap on small screens.
-  const pos = [
-    [43.81, 94.90], [43.42, 86.86], [53.67, 80.03], [63.70, 73.13],
-    [60.09, 65.39], [48.35, 58.89], [39.81, 51.72], [45.34, 44.02],
-    [57.02, 39.09], [65.68, 31.95], [55.86, 25.17], [44.14, 20.65],
-    [37.75, 13.79], [46.56, 6.91]
-  ];
-  const treePos = [53.48, 0.63];
-
   levels.forEach((level, idx) => {
-    const p = pos[idx] || [50, 95 - idx * 6];
+    const p = GARDEN_PATH_NODES[idx] || [GARDEN_IMG_W / 2, GARDEN_IMG_H - 220 - idx * 110];
     const unlocked = isLevelUnlocked(level.id, state);
     const stars = state.starsEarned[level.id] || 0;
-    const isCurrent = unlocked && stars === 0 && (level.id === 1 || (state.starsEarned[level.id - 1] || 0) > 0);
+    const isCurrent = level.id === cur.id;
     const node = document.createElement("button");
     node.className = "path-node" + (unlocked ? "" : " is-locked") + (isCurrent ? " is-current" : "") + (stars > 0 ? " is-done" : "");
-    node.style.left = p[0] + "%";
-    node.style.top = p[1] + "%";
+    node.dataset.idx = String(idx);
+    node.style.left = pctX(p[0]);
+    node.style.top = pctY(p[1]);
     node.style.setProperty("--i", String(idx));
     node.disabled = !unlocked;
     node.innerHTML = `
@@ -594,23 +660,27 @@ function renderGardenPath(levels) {
       <span class="path-node-stars">${[1,2,3].map(i => `<span class="${i <= stars ? "earned" : ""}">★</span>`).join("")}</span>
       ${unlocked ? "" : '<span class="path-node-lock">🔒</span>'}
     `;
-    node.addEventListener("click", () => { ensureAudio(); showLevelBrief(level.id); });
+    node.addEventListener("click", () => { ensureAudio(); pathFocusId = level.id; showLevelBrief(level.id); });
     path.appendChild(node);
   });
 
-  // Tree portal after level 14 (top of the path) -> next location: forest
-  const lastDone = (state.starsEarned[14] || 0) > 0;
+  // Древо-портал в конце сада: растёт с прогрессом и становится большим,
+  // когда достигнут последний уровень (13 из 14 пройдены → открыт 14-й)
+  const scale = bigTree ? 1.5 : 0.78 + (0.22 * Math.min(doneCount, 12)) / 12;
   const tree = document.createElement("button");
   tree.type = "button";
-  tree.className = "path-tree" + (lastDone ? " is-open" : " is-closed");
-  tree.style.left = treePos[0] + "%";
-  tree.style.top = treePos[1] + "%";
+  tree.className = "path-tree " + (bigTree ? "is-open" : "is-closed");
+  tree.style.left = pctX(GARDEN_PATH_TREE[0]);
+  tree.style.top = pctY(GARDEN_PATH_TREE[1]);
   tree.style.setProperty("--i", String(levels.length));
+  tree.style.setProperty("--tree-scale", scale.toFixed(3));
+  tree.disabled = !bigTree;
   tree.innerHTML = `
     <span class="path-tree-icon">🌳</span>
-    <span class="path-tree-label">${lastDone ? "Древо перехода · Лес" : "Древо · после 14 уровня"}</span>
+    <span class="path-tree-label">${bigTree ? "Древо перехода · Лес" : `Древо · ещё ${levels.length - 1 - doneCount} ур.`}</span>
   `;
   tree.addEventListener("click", () => {
+    if (!bigTree) return;
     ensureAudio();
     gardenPickedByUser = true;
     selectedGardenId = "forest";
@@ -618,7 +688,51 @@ function renderGardenPath(levels) {
   });
   path.appendChild(tree);
 
-  wrap.appendChild(path);
+  scene.appendChild(path);
+  scroll.appendChild(scene);
+  wrap.appendChild(scroll);
+  wrap.appendChild(buildGardenSky());
+
+  // Стрелки «вперёд / назад» — быстрый переход между уровнями
+  const jump = (dir) => {
+    const i = levels.findIndex((l) => l.id === pathFocusId);
+    const tgt = levels[i + dir];
+    if (!tgt || !isLevelUnlocked(tgt.id, state)) return;
+    pathFocusId = tgt.id;
+    refreshNav();
+    centerOnNode(scroll, i + dir, true);
+    showLevelBrief(tgt.id);
+  };
+  const prevBtn = document.createElement("button");
+  prevBtn.type = "button";
+  prevBtn.className = "path-nav path-nav-prev";
+  prevBtn.innerHTML = "‹";
+  prevBtn.setAttribute("aria-label", "Предыдущий уровень");
+  prevBtn.addEventListener("click", () => { ensureAudio(); jump(-1); });
+  const nextBtn = document.createElement("button");
+  nextBtn.type = "button";
+  nextBtn.className = "path-nav path-nav-next";
+  nextBtn.innerHTML = "›";
+  nextBtn.setAttribute("aria-label", "Следующий уровень");
+  nextBtn.addEventListener("click", () => { ensureAudio(); jump(1); });
+  function refreshNav() {
+    const i = levels.findIndex((l) => l.id === pathFocusId);
+    prevBtn.disabled = i <= 0;
+    nextBtn.disabled = i >= levels.length - 1 || !isLevelUnlocked(levels[i + 1].id, state);
+  }
+  refreshNav();
+  wrap.appendChild(prevBtn);
+  wrap.appendChild(nextBtn);
+
+  // героя и камеру ставим после вставки в DOM (нужен кадр для плавности)
+  const onScreen = $("#screen-path").classList.contains("active");
+  const smooth = onScreen && lastCenteredIdx !== null && lastCenteredIdx !== curIdx;
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    placeHero(path, curIdx);
+    centerOnNode(scroll, curIdx, smooth);
+  }));
+  lastCenteredIdx = curIdx;
+
   return wrap;
 }
 
