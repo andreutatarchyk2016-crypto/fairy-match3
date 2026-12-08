@@ -1,11 +1,11 @@
-import { LEVELS, UPGRADES, GARDENS, TILE_TYPES, STORY_INTRO } from "./data.js?v=41";
+import { LEVELS, UPGRADES, GARDENS, TILE_TYPES, STORY_INTRO } from "./data.js?v=42";
 import {
   loadState, saveState, totalStarsEarned, starBank, starsSpent,
   isLevelUnlocked, recordLevelResult, buildUpgrade,
   getBoosterCount, spendBooster, addBoosters,
   canClaimDailyReward, claimDailyReward, isLocationRewardClaimed, claimLocationReward
-} from "./state.js?v=41";
-import { GameEngine, SIZE } from "./engine.js?v=41";
+} from "./state.js?v=42";
+import { GameEngine, SIZE } from "./engine.js?v=42";
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -388,6 +388,172 @@ function renderTopbar() {
   if (el.textContent !== val) { el.textContent = val; bumpEl(el); }
 }
 
+// ---------- Garden decor (Сад Чудес: деревья, цветники, птицы, бабочки) ----------
+const GARDEN_TREES = [
+  { x: 5, y: 93, s: 1.0, k: "round" },
+  { x: 16.5, y: 77, s: 0.78, k: "pine" },
+  { x: 6, y: 61, s: 0.94, k: "round" },
+  { x: 17.5, y: 45, s: 0.72, k: "pine" },
+  { x: 7, y: 28, s: 0.9, k: "round" },
+  { x: 20.5, y: 11, s: 0.66, k: "pine" },
+  { x: 88, y: 91, s: 0.96, k: "round" },
+  { x: 79, y: 74, s: 0.76, k: "pine" },
+  { x: 93, y: 58, s: 1.0, k: "round" },
+  { x: 84, y: 42, s: 0.72, k: "pine" },
+  { x: 89, y: 24, s: 0.9, k: "round" },
+  { x: 75.5, y: 8, s: 0.64, k: "pine" }
+];
+const GARDEN_BEDS = [
+  { x: 24, y: 83, s: 0.9 },
+  { x: 33, y: 68.5, s: 0.8 },
+  { x: 22, y: 52, s: 0.85 },
+  { x: 31.5, y: 35.5, s: 0.78 },
+  { x: 20, y: 19, s: 0.82 },
+  { x: 74, y: 84, s: 0.85 },
+  { x: 77, y: 66.5, s: 0.8 },
+  { x: 70.5, y: 49.5, s: 0.85 },
+  { x: 83, y: 34.5, s: 0.78 },
+  { x: 75, y: 19.5, s: 0.8 },
+  { x: 68.5, y: 9.5, s: 0.75 }
+];
+const GARDEN_BFLIES = [
+  { x: 31, y: 79 },
+  { x: 74.5, y: 60 },
+  { x: 30.5, y: 30 }
+];
+const GARDEN_BIRDS = [
+  { y: 11, size: 44, dur: 21, delay: 0, rtl: false },
+  { y: 6.5, size: 32, dur: 27, delay: -9, rtl: true },
+  { y: 15.5, size: 38, dur: 24, delay: -16, rtl: false },
+  { y: 4, size: 26, dur: 31, delay: -22, rtl: true }
+];
+
+const GARDEN_ROUND_TREE = `
+<svg class="tree-svg" viewBox="0 0 100 130" xmlns="http://www.w3.org/2000/svg">
+  <ellipse cx="50" cy="121" rx="30" ry="7" fill="rgba(18,44,20,.28)"/>
+  <path d="M45 119 V70 q0-9 5-14 q5 5 5 14 v49 z" fill="#8a5a30"/>
+  <path d="M50 88 L33 73 M50 81 L67 69" stroke="#8a5a30" stroke-width="6" stroke-linecap="round" fill="none"/>
+  <circle cx="50" cy="46" r="30" fill="#3fa34f"/>
+  <circle cx="26" cy="63" r="20" fill="#37904a"/>
+  <circle cx="74" cy="63" r="20" fill="#46ad5a"/>
+  <circle cx="40" cy="33" r="16" fill="#57bd69"/>
+  <circle cx="65" cy="41" r="13" fill="#52b565"/>
+  <circle cx="33" cy="52" r="9" fill="#6bcf7c" opacity=".65"/>
+  <circle cx="58" cy="57" r="7" fill="#2f8f4e" opacity=".55"/>
+  <circle cx="43" cy="55" r="4" fill="#ff6b8a"/>
+  <circle cx="62" cy="50" r="3.5" fill="#ff6b8a"/>
+  <circle cx="30" cy="66" r="3.5" fill="#ffd84a"/>
+</svg>`;
+
+const GARDEN_PINE_TREE = `
+<svg class="tree-svg" viewBox="0 0 100 130" xmlns="http://www.w3.org/2000/svg">
+  <ellipse cx="50" cy="121" rx="26" ry="6" fill="rgba(18,44,20,.28)"/>
+  <rect x="45" y="96" width="10" height="24" rx="3" fill="#8a5a30"/>
+  <path d="M50 12 L72 50 H28 Z" fill="#2f8f4e"/>
+  <path d="M50 38 L78 82 H22 Z" fill="#38a25b"/>
+  <path d="M50 62 L85 106 H15 Z" fill="#2f8f4e"/>
+  <path d="M50 12 L61 30 H50 Z" fill="#4bb86e" opacity=".6"/>
+  <path d="M50 38 L58 54 H50 Z" fill="#4bb86e" opacity=".45"/>
+  <circle cx="36" cy="96" r="3" fill="#ff6b8a"/>
+  <circle cx="64" cy="90" r="3" fill="#ffd84a"/>
+</svg>`;
+
+const GARDEN_BED_COLORS = ["#ff7eb8", "#ffd84a", "#b59cff", "#ff9f43", "#ffffff", "#7ee8c7"];
+function gardenBedSvg(seed) {
+  let flowers = "";
+  for (let i = 0; i < 9; i++) {
+    const fx = 14 + i * 13 + ((i + seed) % 2 ? 3 : -3);
+    const fy = 26 + ((i + seed) % 3) * 5;
+    const mid = Math.round((fy + 6 + 51) / 2);
+    const c = GARDEN_BED_COLORS[(i + seed) % GARDEN_BED_COLORS.length];
+    flowers += `<g class="flower" style="--fi:${i}">
+      <path d="M${fx} ${fy + 6} Q${fx + 3} ${mid} ${fx + 1} 51" stroke="#3f9e4f" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <circle cx="${fx}" cy="${fy}" r="6.2" fill="${c}"/>
+      <circle cx="${fx}" cy="${fy}" r="2.6" fill="#ffe27a"/>
+    </g>`;
+  }
+  return `<svg class="bed-svg" viewBox="0 0 130 64" xmlns="http://www.w3.org/2000/svg">
+    <ellipse cx="65" cy="54" rx="60" ry="9" fill="#59401f"/>
+    <ellipse cx="65" cy="50" rx="60" ry="8" fill="#7a5733"/>
+    <ellipse cx="65" cy="47" rx="58" ry="6" fill="#8d6a44"/>
+    ${flowers}
+  </svg>`;
+}
+
+const GARDEN_BFLY_SVG = `
+<svg class="bfly-svg" viewBox="0 0 40 32" xmlns="http://www.w3.org/2000/svg">
+  <g class="bfly-wl">
+    <ellipse cx="13" cy="13" rx="10" ry="8" fill="#ff8fc8"/>
+    <ellipse cx="15" cy="22" rx="6" ry="5" fill="#ffb3dd"/>
+  </g>
+  <g class="bfly-wr">
+    <ellipse cx="27" cy="13" rx="10" ry="8" fill="#ff8fc8"/>
+    <ellipse cx="25" cy="22" rx="6" ry="5" fill="#ffb3dd"/>
+  </g>
+  <ellipse cx="20" cy="16" rx="3" ry="9" fill="#5a3a55"/>
+  <path d="M19 8 q-3 -6 -7 -7 M21 8 q3 -6 7 -7" stroke="#5a3a55" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+</svg>`;
+
+const GARDEN_BIRD_SVG = `
+<svg class="bird-body" viewBox="0 0 48 26" xmlns="http://www.w3.org/2000/svg">
+  <g class="bird-wing bird-wing-l"><path d="M24 13 C17 5, 9 3, 2 7 C9 12, 18 14.5, 24 13 Z" fill="#44506b"/></g>
+  <g class="bird-wing bird-wing-r"><path d="M24 13 C31 5, 39 3, 46 7 C39 12, 30 14.5, 24 13 Z" fill="#44506b"/></g>
+  <ellipse cx="24" cy="13.5" rx="4.5" ry="2.6" fill="#333d54"/>
+</svg>`;
+
+function buildGardenDecor() {
+  const wrap = document.createElement("div");
+  wrap.className = "garden-decor";
+  wrap.setAttribute("aria-hidden", "true");
+
+  GARDEN_TREES.forEach((t, i) => {
+    const el = document.createElement("div");
+    el.className = "decor-tree";
+    el.style.left = t.x + "%";
+    el.style.top = t.y + "%";
+    el.style.setProperty("--s", String(t.s));
+    el.style.setProperty("--i", String(i));
+    el.style.setProperty("--dur", (4.4 + (i % 5) * 0.7).toFixed(2) + "s");
+    el.innerHTML = t.k === "pine" ? GARDEN_PINE_TREE : GARDEN_ROUND_TREE;
+    wrap.appendChild(el);
+  });
+
+  GARDEN_BEDS.forEach((b, i) => {
+    const el = document.createElement("div");
+    el.className = "decor-bed";
+    el.style.left = b.x + "%";
+    el.style.top = b.y + "%";
+    el.style.setProperty("--s", String(b.s));
+    el.style.setProperty("--i", String(i));
+    el.innerHTML = gardenBedSvg(i);
+    wrap.appendChild(el);
+  });
+
+  GARDEN_BFLIES.forEach((b, i) => {
+    const el = document.createElement("div");
+    el.className = "decor-bfly";
+    el.style.left = b.x + "%";
+    el.style.top = b.y + "%";
+    el.style.setProperty("--i", String(i));
+    el.innerHTML = GARDEN_BFLY_SVG;
+    wrap.appendChild(el);
+  });
+
+  GARDEN_BIRDS.forEach((b, i) => {
+    const el = document.createElement("div");
+    el.className = "decor-bird" + (b.rtl ? " bird-rtl" : "");
+    el.style.top = b.y + "%";
+    el.style.setProperty("--size", b.size + "px");
+    el.style.setProperty("--dur", b.dur + "s");
+    el.style.setProperty("--delay", b.delay + "s");
+    el.style.setProperty("--flap", (0.36 + (44 - b.size) * 0.006).toFixed(2) + "s");
+    el.innerHTML = `<div class="bird-flip">${GARDEN_BIRD_SVG}</div>`;
+    wrap.appendChild(el);
+  });
+
+  return wrap;
+}
+
 function renderGardenPath(levels) {
   const wrap = document.createElement("div");
   wrap.className = "garden-path";
@@ -396,6 +562,8 @@ function renderGardenPath(levels) {
   bg.className = "garden-path-bg";
   bg.style.backgroundImage = "url('./img/garden-map-bg.png?v=2')";
   wrap.appendChild(bg);
+
+  wrap.appendChild(buildGardenDecor());
 
   const path = document.createElement("div");
   path.className = "garden-path-nodes";

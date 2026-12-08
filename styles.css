@@ -1039,3 +1039,99 @@ body:has(#screen-game.active) .main-nav { opacity: 0; pointer-events: none; tran
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ============================================================
+   GARDEN DECOR — «В путь»: живой сад (деревья, цветники, птицы)
+   ============================================================ */
+.garden-decor {
+  position: absolute; inset: 0; z-index: 1;
+  pointer-events: none; overflow: hidden;
+  --tree-w: clamp(58px, 11vw, 132px);
+  --bed-w: clamp(84px, 14vw, 158px);
+}
+.garden-path-nodes { z-index: 2; }
+
+/* --- trees --- */
+.decor-tree {
+  position: absolute;
+  width: calc(var(--tree-w) * var(--s, 1));
+  transform: translate(-50%, -76%);
+  filter: drop-shadow(0 8px 10px rgba(20, 50, 20, 0.28));
+}
+.tree-svg {
+  display: block; width: 100%; height: auto;
+  transform-origin: 50% 100%;
+  animation: treeSway var(--dur, 5.5s) ease-in-out infinite alternate;
+  animation-delay: calc(var(--i, 0) * -0.8s);
+}
+@keyframes treeSway { from { transform: rotate(-1.6deg); } to { transform: rotate(1.6deg); } }
+
+/* --- flower beds --- */
+.decor-bed {
+  position: absolute;
+  width: calc(var(--bed-w) * var(--s, 1));
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 6px 8px rgba(30, 50, 20, 0.25));
+}
+.bed-svg {
+  display: block; width: 100%; height: auto;
+  transform-origin: 50% 88%;
+  animation: bedSway 6.5s ease-in-out infinite alternate;
+  animation-delay: calc(var(--i, 0) * -0.9s);
+}
+@keyframes bedSway { from { transform: rotate(-0.8deg); } to { transform: rotate(0.8deg); } }
+.bed-svg .flower {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: bedFlowerSway 2.9s ease-in-out infinite alternate;
+  animation-delay: calc(var(--fi, 0) * -0.37s);
+}
+@keyframes bedFlowerSway { from { transform: rotate(-4.5deg); } to { transform: rotate(4.5deg); } }
+
+/* --- butterflies --- */
+.decor-bfly {
+  position: absolute; width: 34px;
+  transform: translate(-50%, -50%);
+  animation: bflyWander 7.5s ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * -2.3s);
+}
+@keyframes bflyWander {
+  0%   { transform: translate(-50%, -50%) translate(0, 0); }
+  30%  { transform: translate(-50%, -50%) translate(16px, -14px); }
+  60%  { transform: translate(-50%, -50%) translate(-12px, -24px); }
+  100% { transform: translate(-50%, -50%) translate(8px, -8px); }
+}
+.bfly-svg { display: block; width: 100%; height: auto; animation: bflyBob 2.1s ease-in-out infinite alternate; }
+@keyframes bflyBob { from { transform: translateY(0) rotate(-4deg); } to { transform: translateY(-5px) rotate(5deg); } }
+.bfly-wl, .bfly-wr { transform-origin: 20px 16px; }
+.bfly-wl { animation: bflyFlapL 0.4s ease-in-out infinite alternate; }
+.bfly-wr { animation: bflyFlapR 0.4s ease-in-out infinite alternate; }
+@keyframes bflyFlapL { from { transform: scaleX(1); } to { transform: scaleX(0.48) rotate(-6deg); } }
+@keyframes bflyFlapR { from { transform: scaleX(1); } to { transform: scaleX(0.48) rotate(6deg); } }
+
+/* --- birds --- */
+.decor-bird {
+  position: absolute; left: 0;
+  top: var(--y, 10%);
+  width: var(--size, 42px);
+  opacity: 0.92;
+  animation: birdCross var(--dur, 22s) linear infinite;
+  animation-delay: var(--delay, 0s);
+  will-change: transform;
+}
+.decor-bird.bird-rtl { animation-name: birdCrossRtl; }
+@keyframes birdCross   { from { transform: translateX(-14vw); } to { transform: translateX(114vw); } }
+@keyframes birdCrossRtl { from { transform: translateX(114vw); } to { transform: translateX(-14vw); } }
+.bird-flip { display: block; width: 100%; }
+.bird-rtl .bird-flip { transform: scaleX(-1); }
+.bird-body {
+  display: block; width: 100%; height: auto;
+  animation: birdBob 2.4s ease-in-out infinite alternate;
+  filter: drop-shadow(0 3px 4px rgba(20, 30, 60, 0.2));
+}
+@keyframes birdBob { from { transform: translateY(0); } to { transform: translateY(-7px); } }
+.bird-wing-l, .bird-wing-r { transform-origin: 24px 13px; }
+.bird-wing-l { animation: birdFlapL var(--flap, 0.45s) ease-in-out infinite; }
+.bird-wing-r { animation: birdFlapR var(--flap, 0.45s) ease-in-out infinite; }
+@keyframes birdFlapL { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-26deg); } }
+@keyframes birdFlapR { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(26deg); } }
