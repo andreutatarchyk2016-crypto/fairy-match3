@@ -1,11 +1,11 @@
-import { LEVELS, UPGRADES, GARDENS, TILE_TYPES, STORY_INTRO } from "./data.js?v=40";
+import { LEVELS, UPGRADES, GARDENS, TILE_TYPES, STORY_INTRO } from "./data.js?v=41";
 import {
   loadState, saveState, totalStarsEarned, starBank, starsSpent,
   isLevelUnlocked, recordLevelResult, buildUpgrade,
   getBoosterCount, spendBooster, addBoosters,
   canClaimDailyReward, claimDailyReward, isLocationRewardClaimed, claimLocationReward
-} from "./state.js?v=40";
-import { GameEngine, SIZE } from "./engine.js?v=40";
+} from "./state.js?v=41";
+import { GameEngine, SIZE } from "./engine.js?v=41";
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -217,6 +217,7 @@ function showAchievementsModal() {
   closeBtn.textContent = "Круто!";
   closeBtn.addEventListener("click", hideModal);
   actions.appendChild(closeBtn);
+  cancelModalHide();
   $("#modal").classList.remove("hidden");
 }
 
@@ -314,6 +315,21 @@ function shakeBoard() {
   b.classList.add("shake");
 }
 
+// Re-trigger a pop animation on a HUD element
+function bumpEl(el) {
+  if (!el) return;
+  el.classList.remove("bump");
+  void el.offsetWidth;
+  el.classList.add("bump");
+  clearTimeout(el._bumpTimer);
+  el._bumpTimer = setTimeout(() => el.classList.remove("bump"), 500);
+}
+
+// previous HUD values (for bump animations)
+let hudPrevScore = null;
+let hudPrevMoves = null;
+let hudPrevGoal = null;
+
 function burstConfetti() {
   const wrap = $("#confetti");
   if (!wrap) return;
@@ -366,7 +382,10 @@ function animateSwapTiles(a, b, duration = 220) {
 
 // ---------- Map / Story ----------
 function renderTopbar() {
-  $("#starBank").textContent = String(starBank(state, UPGRADES));
+  const el = $("#starBank");
+  if (!el) return;
+  const val = String(starBank(state, UPGRADES));
+  if (el.textContent !== val) { el.textContent = val; bumpEl(el); }
 }
 
 function renderGardenPath(levels) {
@@ -400,6 +419,7 @@ function renderGardenPath(levels) {
     node.className = "path-node" + (unlocked ? "" : " is-locked") + (isCurrent ? " is-current" : "") + (stars > 0 ? " is-done" : "");
     node.style.left = p[0] + "%";
     node.style.top = p[1] + "%";
+    node.style.setProperty("--i", String(idx));
     node.disabled = !unlocked;
     node.innerHTML = `
       <span class="path-node-circle"><span class="path-node-num">${level.id}</span></span>
@@ -417,6 +437,7 @@ function renderGardenPath(levels) {
   tree.className = "path-tree" + (lastDone ? " is-open" : " is-closed");
   tree.style.left = treePos[0] + "%";
   tree.style.top = treePos[1] + "%";
+  tree.style.setProperty("--i", String(levels.length));
   tree.innerHTML = `
     <span class="path-tree-icon">🌳</span>
     <span class="path-tree-label">${lastDone ? "Древо перехода · Лес" : "Древо · после 14 уровня"}</span>
@@ -436,6 +457,7 @@ function renderGardenPath(levels) {
 function renderLevelGrid(levels) {
   const grid = document.createElement("div");
   grid.className = "level-grid level-grid-full";
+  let cardIdx = 0;
   for (const level of levels) {
     const unlocked = isLevelUnlocked(level.id, state);
     const stars = state.starsEarned[level.id] || 0;
@@ -443,6 +465,7 @@ function renderLevelGrid(levels) {
     const btn = document.createElement("button");
     btn.className = "level-node" + (unlocked ? "" : " is-locked") + (isCurrent ? " is-current" : "");
     btn.disabled = !unlocked;
+    btn.style.setProperty("--i", String(cardIdx++));
     btn.innerHTML = `
       <div class="level-num">Уровень ${level.id}</div>
       <div class="level-name">${level.title}</div>
@@ -467,10 +490,11 @@ function renderMap() {
   const chips = $("#pathChips");
   if (chips) {
     chips.innerHTML = "";
-    for (const garden of GARDENS) {
+    GARDENS.forEach((garden, gi) => {
       const btn = document.createElement("button");
       btn.className = "path-chip" + (garden.id === selectedGardenId ? " is-active" : "");
       btn.type = "button";
+      btn.style.setProperty("--i", String(gi));
       btn.setAttribute("role", "tab");
       btn.setAttribute("aria-selected", garden.id === selectedGardenId ? "true" : "false");
       btn.textContent = garden.name;
@@ -481,10 +505,13 @@ function renderMap() {
         renderMap();
       });
       chips.appendChild(btn);
-    }
+    });
   }
   const starChip = $("#pathStarBank");
-  if (starChip) starChip.textContent = String(starBank(state, UPGRADES));
+  if (starChip) {
+    const bankVal = String(starBank(state, UPGRADES));
+    if (starChip.textContent !== bankVal) { starChip.textContent = bankVal; bumpEl(starChip); }
+  }
 
   const garden = GARDENS.find((g) => g.id === selectedGardenId) || GARDENS[0];
   const levels = LEVELS.filter((l) => l.gardenId === garden.id);
@@ -543,6 +570,7 @@ function showUpgradeModal(upgrade, garden) {
     actions.appendChild(buyBtn);
   }
 
+  cancelModalHide();
   $("#modal").classList.remove("hidden");
 }
 
@@ -647,12 +675,13 @@ function renderWorld() {
   mist.style.background = `linear-gradient(180deg, ${garden.scene.mist}, rgba(140,130,170,0.18))`;
 
   items.innerHTML = "";
-  for (const u of garden.upgrades) {
+  garden.upgrades.forEach((u, ui) => {
     const built = builtSet.has(u.id);
     const canBuy = !built && bank >= u.cost;
     const el = document.createElement("button");
     el.type = "button";
     el.className = "world-hotspot world-hotspot-pinonly" + (built ? " is-built" : canBuy ? " is-available" : " is-locked");
+    el.style.setProperty("--i", String(ui));
     const p = u.at ? { x: u.at.x, y: u.at.y } : hotspotPos(u.sceneStyle);
     el.classList.add("is-at");
     el.style.left = `${p.x}%`;
@@ -665,7 +694,7 @@ function renderWorld() {
       showUpgradeModal(u, garden);
     });
     items.appendChild(el);
-  }
+  });
 }
 
 function layoutHotspots(scene, items) {
@@ -783,7 +812,10 @@ function updateBoosterUI() {
     const n = getBoosterCount(state, k);
     btn.classList.toggle("is-active", activeBooster === k);
     btn.classList.toggle("is-empty", n <= 0);
-    if (count) count.textContent = String(n);
+    if (count) {
+      const s = String(n);
+      if (count.textContent !== s) { count.textContent = s; bumpEl(count); }
+    }
   }
 }
 
@@ -840,6 +872,9 @@ function startLevel(levelId) {
   if (!level) return;
   currentLevelId = levelId;
   selected = null;
+  hudPrevScore = null;
+  hudPrevMoves = null;
+  hudPrevGoal = null;
   endModalShown = false;
   autoPlaying = false;
   activeBooster = null;
@@ -858,6 +893,14 @@ function startLevel(levelId) {
       sfxBad();
       await animateSwapTiles(a, b, 200);
       renderBoard(engine.board, []);
+      shakeBoard();
+      // add after the caller's post-swap re-render (runs in the same microtask chain)
+      setTimeout(() => {
+        const t1 = tileEl(a.r, a.c);
+        const t2 = tileEl(b.r, b.c);
+        if (t1) t1.classList.add("swap-back");
+        if (t2) t2.classList.add("swap-back");
+      }, 0);
     },
     onMatch: ({ marked, combo, gain }) => {
       sfxMatch(combo);
@@ -967,19 +1010,36 @@ function updateHUD() {
   const snap = engine.snapshot();
   const goal = snap.goal;
   const [s1, s2, s3] = engine.level.starThresholds;
-  $("#scoreText").textContent = String(snap.score);
+  const scoreEl = $("#scoreText");
+  const movesEl = $("#movesText");
+  const goalEl = $("#goalProgressText");
+  if (hudPrevScore !== null && snap.score !== hudPrevScore) bumpEl(scoreEl);
+  hudPrevScore = snap.score;
+  scoreEl.textContent = String(snap.score);
   $("#targetScoreText").textContent = String(s1);
-  $("#movesText").textContent = `${snap.movesLeft}`;
+  if (hudPrevMoves !== null && snap.movesLeft !== hudPrevMoves) bumpEl(movesEl);
+  hudPrevMoves = snap.movesLeft;
+  movesEl.textContent = `${snap.movesLeft}`;
+  movesEl.classList.toggle("moves-low", snap.movesLeft <= 3 && snap.movesLeft > 0);
   $("#goalText").textContent = goal.done ? `✓ ${goal.text}` : goal.text;
   const nextStar = snap.stars < 1 ? `★ ${s1}` : snap.stars < 2 ? `★★ ${s2}` : snap.stars < 3 ? `★★★ ${s3}` : "★★★ макс";
   const prog = `${Math.min(goal.current, goal.target)}/${goal.target}`;
-  $("#goalProgressText").textContent = goal.done ? `${prog} · цель выполнена · ${nextStar}` : `${prog} · ${nextStar}`;
+  if (hudPrevGoal !== null && prog !== hudPrevGoal) bumpEl(goalEl);
+  hudPrevGoal = prog;
+  goalEl.textContent = goal.done ? `${prog} · цель выполнена · ${nextStar}` : `${prog} · ${nextStar}`;
   const pct = Math.min(100, (goal.current / goal.target) * 100);
   $("#goalProgressFill").style.width = pct + "%";
 
   const stars = snap.stars;
   $$("#starsRow .star-slot").forEach((el, i) => {
-    el.classList.toggle("earned", i < stars);
+    const wasEarned = el.classList.contains("earned");
+    const nowEarned = i < stars;
+    el.classList.toggle("earned", nowEarned);
+    if (nowEarned && !wasEarned) {
+      el.classList.add("just-earned");
+      clearTimeout(el._starTimer);
+      el._starTimer = setTimeout(() => el.classList.remove("just-earned"), 700);
+    }
   });
 
   if (!engine.busy && goal.done && !snap.over && snap.movesLeft > 0 && !autoPlaying) {
@@ -1041,9 +1101,13 @@ function renderBoard(board, markedMatrix = [], spawn = false) {
       tile.className = "tile";
       const key = r + "," + c;
       if (t >= 0 && (spawnAll || (spawnSet && spawnSet.has(key)))) {
-        tile.classList.add("spawn");
-        tile.style.animationDelay = (r * 0.04) + "s";
-        tile.style.animationDuration = (0.42 + r * 0.015) + "s";
+        tile.classList.add(spawnAll ? "spawn" : "fall");
+        if (spawnAll) {
+          tile.style.animationDelay = (r * 0.04) + "s";
+          tile.style.animationDuration = (0.42 + r * 0.015) + "s";
+        } else {
+          tile.style.animationDelay = (r * 0.012) + "s";
+        }
       }
       if (selected && selected.r === r && selected.c === c) tile.classList.add("selected");
       if (markedMatrix[r] && markedMatrix[r][c]) tile.classList.add("matched");
@@ -1230,6 +1294,7 @@ function showLevelBrief(levelId) {
   startBtn.textContent = "Начать";
   startBtn.addEventListener("click", () => { hideModal(); startLevel(level.id); });
   actions.append(backBtn, startBtn);
+  cancelModalHide();
   $("#modal").classList.remove("hidden");
 }
 
@@ -1318,10 +1383,29 @@ function showEndModal(snap) {
     retryBtn.className = "btn btn-primary";
   }
 
+  cancelModalHide();
   modal.classList.remove("hidden");
 }
 
-function hideModal() { $("#modal").classList.add("hidden"); $("#confetti").innerHTML = ""; }
+let modalHideTimer = 0;
+function cancelModalHide() {
+  if (modalHideTimer) { clearTimeout(modalHideTimer); modalHideTimer = 0; }
+  $("#modal").classList.remove("closing");
+}
+function hideModal() {
+  const m = $("#modal");
+  $("#confetti").innerHTML = "";
+  if (m.classList.contains("hidden")) return;
+  if (modalHideTimer) return; // already closing
+  m.classList.add("closing");
+  modalHideTimer = setTimeout(() => {
+    modalHideTimer = 0;
+    if (m.classList.contains("closing")) {
+      m.classList.remove("closing");
+      m.classList.add("hidden");
+    }
+  }, 230);
+}
 $("#modal").addEventListener("click", (e) => { if (e.target.id === "modal") { /* don't close on backdrop during end */ } });
 
 function showDailyRewardModal() {
@@ -1361,6 +1445,7 @@ function showDailyRewardModal() {
     actions.appendChild(okBtn);
   });
   actions.append(laterBtn, claimBtn);
+  cancelModalHide();
   modal.classList.remove("hidden");
 }
 
