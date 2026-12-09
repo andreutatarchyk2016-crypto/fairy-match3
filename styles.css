@@ -1209,36 +1209,34 @@ body:has(#screen-game.active) .main-nav { opacity: 0; pointer-events: none; tran
 @keyframes birdFlapL { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-26deg); } }
 @keyframes birdFlapR { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(26deg); } }
 
-/* ---------- Character art integration (v45) ---------- */
+/* ---------- Character art integration (v45, rev v47: blend into background) ---------- */
 .modal-art { display: flex; justify-content: center; margin: 0 auto 4px; }
 .modal-art.hidden { display: none; }
 .modal-art img {
-  max-width: min(280px, 72%); max-height: 210px;
-  border-radius: 20px; border: 1px solid rgba(255,216,74,0.35);
-  box-shadow: 0 12px 30px rgba(10,4,30,0.4); object-fit: cover;
+  max-width: min(300px, 74%); max-height: 220px;
+  object-fit: contain; object-position: bottom center;
   animation: charFloat 3.4s ease-in-out infinite;
 }
-.modal-art.is-cutout img {
-  border: none; border-radius: 0; background: none; object-fit: contain;
-  max-height: 190px; filter: drop-shadow(0 10px 22px rgba(10,4,30,0.45));
-}
+.modal-art.is-cutout img { object-fit: contain; }
+.modal-art.is-big img { max-width: min(380px, 82%); max-height: min(360px, 48vh); }
 @keyframes charFloat { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
 
 .guardian-row {
-  display: flex; align-items: center; gap: 14px;
-  margin: 10px auto 4px; max-width: 640px; padding: 10px 14px;
-  border-radius: 20px; background: rgba(255,255,255,0.07);
+  display: flex; align-items: center; gap: 16px;
+  margin: 10px auto 4px; max-width: 640px; padding: 8px 16px;
+  border-radius: 22px; background: rgba(255,255,255,0.07);
   border: 1px solid rgba(255,216,74,0.25); backdrop-filter: blur(6px);
   text-align: left; animation: popIn 0.4s cubic-bezier(.2,1,.2,1);
 }
 .guardian-row.hidden { display: none; }
 .guardian-img {
-  width: 74px; height: 74px; border-radius: 16px; flex: none;
-  object-fit: cover; object-position: center 18%;
-  border: 2px solid rgba(255,216,74,0.5);
-  background: radial-gradient(circle at 50% 30%, rgba(255,255,255,0.28), rgba(120,90,180,0.35));
+  width: auto; height: 116px; flex: none;
+  object-fit: contain; object-position: bottom center;
+  border: none; background: none; border-radius: 0; box-shadow: none;
   animation: charFloat 3.6s ease-in-out infinite;
 }
+.guardian-img.is-lg { height: 170px; }
+.guardian-img.is-cutout { height: 130px; }
 .guardian-say strong { color: var(--gold); font-family: "Cinzel Decorative", "Cinzel", serif; display: block; margin-bottom: 2px; font-size: 1rem; }
 .guardian-say p { margin: 0; color: var(--muted); font-size: 0.92rem; line-height: 1.45; }
 
@@ -1248,9 +1246,11 @@ body:has(#screen-game.active) .main-nav { opacity: 0; pointer-events: none; tran
 
 @media (max-width: 520px) {
   .modal-art img { max-height: 160px; }
-  .modal-art.is-cutout img { max-height: 140px; }
-  .guardian-img { width: 60px; height: 60px; }
-  .guardian-row { gap: 10px; padding: 8px 12px; }
+  .modal-art.is-big img { max-width: 92%; max-height: min(260px, 38vh); }
+  .guardian-img { height: 92px; }
+  .guardian-img.is-lg { height: 132px; }
+  .guardian-img.is-cutout { height: 104px; }
+  .guardian-row { gap: 12px; padding: 8px 12px; }
   .fairy-hint-img { width: 44px; height: 44px; }
 }
 
@@ -1276,7 +1276,7 @@ body:has(#screen-game.active) .main-nav { opacity: 0; pointer-events: none; tran
   animation: dlgCharIn 0.4s cubic-bezier(.2,1,.2,1);
   pointer-events: none; margin-bottom: -4px;
 }
-.dialogue-char.dlg-mist { max-height: min(50vh, 420px); max-width: min(60vw, 280px); }
+.dialogue-char.dlg-mist { max-height: min(58vh, 480px); max-width: min(70vw, 340px); }
 .dialogue-char.dlg-siyaiko { max-height: min(36vh, 280px); }
 @keyframes dlgCharIn { from { opacity: 0; transform: translateY(18px) scale(0.95); } to { opacity: 1; transform: none; } }
 .dialogue-bubble {
@@ -1317,7 +1317,7 @@ body:has(#screen-game.active) .main-nav { opacity: 0; pointer-events: none; tran
 
 @media (max-width: 520px) {
   .dialogue-char { max-height: min(34vh, 260px); }
-  .dialogue-char.dlg-mist { max-height: min(38vh, 300px); }
+  .dialogue-char.dlg-mist { max-height: min(44vh, 340px); max-width: min(74vw, 300px); }
   .dialogue-text { min-height: 5.4em; }
   .dialogue-hint { font-size: 0.8rem; }
 }

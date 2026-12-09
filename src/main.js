@@ -1,11 +1,11 @@
-import { LEVELS, UPGRADES, GARDENS, TILE_TYPES, STORY_INTRO, STORY_DIALOGUES, DIALOGUE_CHARACTERS } from "./data.js?v=46";
+import { LEVELS, UPGRADES, GARDENS, TILE_TYPES, STORY_INTRO, STORY_DIALOGUES, DIALOGUE_CHARACTERS } from "./data.js?v=47";
 import {
   loadState, saveState, totalStarsEarned, starBank, starsSpent,
   isLevelUnlocked, recordLevelResult, buildUpgrade,
   getBoosterCount, spendBooster, addBoosters,
   canClaimDailyReward, claimDailyReward, isLocationRewardClaimed, claimLocationReward
-} from "./state.js?v=46";
-import { GameEngine, SIZE } from "./engine.js?v=46";
+} from "./state.js?v=47";
+import { GameEngine, SIZE } from "./engine.js?v=47";
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -872,7 +872,9 @@ function renderWorld() {
       guardianRow.classList.remove("hidden");
       guardianRow.innerHTML = "";
       const gImg = document.createElement("img");
-      gImg.className = "guardian-img";
+      gImg.className = "guardian-img"
+        + (garden.guardian.cutout ? " is-cutout" : "")
+        + (garden.guardian.size === "lg" ? " is-lg" : "");
       gImg.src = garden.guardian.img;
       gImg.alt = garden.guardian.name;
       const gSay = document.createElement("div");
@@ -1691,6 +1693,7 @@ function setModalArt(src, opts = {}) {
   img.src = src;
   img.alt = opts.alt || "";
   el.classList.toggle("is-cutout", !!opts.cutout);
+  el.classList.toggle("is-big", !!opts.big);
   el.appendChild(img);
   el.classList.remove("hidden");
 }
@@ -1711,6 +1714,7 @@ const STORY_SCENES = [
   {
     art: "./img/chars/mist-lord.png",
     cutout: true,
+    big: true,
     alt: "Владыка мглы",
     title: "Владыка Мглы",
     text: "Он украл краски долины и запер их в своих бутылях. Без цветов волшебные земли засыпают одна за другой — пока кто-то не вернёт свет комбинациями из фишек.",
@@ -1731,7 +1735,7 @@ function showStoryModal(beat) {
   const stars = $("#modalStars");
   stars.innerHTML = "";
   stars.style.display = "none";
-  setModalArt(scene.art, { alt: scene.alt, cutout: scene.cutout });
+  setModalArt(scene.art, { alt: scene.alt, cutout: scene.cutout, big: scene.big });
   $("#modalTitle").textContent = scene.title;
   $("#modalText").textContent = scene.text;
   $("#modalReward").innerHTML = `<div style="color:var(--muted);font-size:0.9rem">${beat + 1} / ${STORY_SCENES.length}</div>`;
@@ -1783,7 +1787,7 @@ function showLevelBrief(levelId) {
   $("#confetti").innerHTML = "";
   $("#modalStars").innerHTML = [1,2,3].map(i => `<span class="${i <= stars ? "earned" : ""}">★</span>`).join("");
   const briefGarden = GARDENS.find((g) => g.id === level.gardenId);
-  if (briefGarden?.guardian) setModalArt(briefGarden.guardian.img, { alt: briefGarden.guardian.name, cutout: briefGarden.guardian.cutout });
+  if (briefGarden?.guardian) setModalArt(briefGarden.guardian.img, { alt: briefGarden.guardian.name, cutout: briefGarden.guardian.cutout, big: briefGarden.guardian.size === "lg" });
   else clearModalArt();
   $("#modalTitle").textContent = `Уровень ${level.id}: ${level.title}`;
   $("#modalText").textContent = level.story;
@@ -1837,7 +1841,7 @@ function showEndModal(snap) {
   const starsEl = $("#modalStars");
   starsEl.innerHTML = [1,2,3].map(i => `<span class="${i <= stars ? "earned" : ""}">★</span>`).join("");
   clearModalArt();
-  if (!won) setModalArt("./img/chars/mist-lord.png", { alt: "Владыка мглы", cutout: true });
+  if (!won) setModalArt("./img/chars/mist-lord.png", { alt: "Владыка мглы", cutout: true, big: true });
 
   $("#modalTitle").textContent = won ? "Уровень пройден!" : "Ходы закончились";
   const gained = won ? Math.max(0, stars - prevStars) : 0;
