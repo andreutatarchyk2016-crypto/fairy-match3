@@ -1,11 +1,11 @@
-import { LEVELS, UPGRADES, GARDENS, TILE_TYPES, STORY_INTRO, STORY_DIALOGUES, DIALOGUE_CHARACTERS } from "./data.js?v=47";
+import { LEVELS, UPGRADES, GARDENS, TILE_TYPES, STORY_INTRO, STORY_DIALOGUES, DIALOGUE_CHARACTERS } from "./data.js?v=48";
 import {
   loadState, saveState, totalStarsEarned, starBank, starsSpent,
   isLevelUnlocked, recordLevelResult, buildUpgrade,
   getBoosterCount, spendBooster, addBoosters,
-  canClaimDailyReward, claimDailyReward, isLocationRewardClaimed, claimLocationReward
-} from "./state.js?v=47";
-import { GameEngine, SIZE } from "./engine.js?v=47";
+  canClaimDailyReward, claimDailyReward, nextDailyDay, DAILY_REWARDS, isLocationRewardClaimed, claimLocationReward
+} from "./state.js?v=48";
+import { GameEngine, SIZE } from "./engine.js?v=48";
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -1928,44 +1928,92 @@ function hideModal() {
 }
 $("#modal").addEventListener("click", (e) => { if (e.target.id === "modal") { /* don't close on backdrop during end */ } });
 
+function dailyRewardLabel(reward) {
+  const names = { hammer: "Молоток 🔨", bomb: "Бомба 💣", shuffle: "Перемешивание 🔀" };
+  return Object.entries(reward)
+    .map(([k, v]) => `${names[k] || k} ×${v}`)
+    .join(", ");
+}
+
+// Таблица недели: 7 дней, каждый — своя награда, забранное отмечено галочкой
+function weekTableHtml() {
+  const claimed = new Set(state.dailyWeekClaimed || []);
+  const next = claimed.size >= 7 ? null : nextDailyDay(state);
+  const cells = DAILY_REWARDS.map((reward, i) => {
+    const day = i + 1;
+    const isClaimed = claimed.has(day);
+    const isNext = !isClaimed && day === next;
+    const icon = reward.hammer && reward.bomb && reward.shuffle
+      ? "🎁"
+      : reward.hammer ? "🔨" : reward.bomb ? "💣" : "🔀";
+    const amt = Object.values(reward).reduce((a, b) => a + b, 0);
+    const cls = ["daily-day", isClaimed ? "is-claimed" : "", isNext ? "is-next" : ""].filter(Boolean).join(" ");
+    return `
+      <div class="${cls}" title="День ${day}: ${dailyRewardLabel(reward)}">
+        <span class="daily-num">Д${day}</span>
+        <span class="daily-icon">${icon}</span>
+        <span class="daily-amt">×${amt}</span>
+        ${isClaimed ? '<span class="daily-check">✓</span>' : ""}
+      </div>`;
+  }).join("");
+  return `<div class="daily-week">${cells}</div>`;
+}
+
 function showDailyRewardModal() {
-  if (!canClaimDailyReward(state)) return;
+  if (!canClaimDailyReward(state)) return; // сегодня уже забрано — не показываем
   const modal = $("#modal");
+  const day = nextDailyDay(state);
+  const reward = DAILY_REWARDS[day - 1];
+  const allClaimed = (state.dailyWeekClaimed || []).length >= 7;
+
   $("#confetti").innerHTML = "";
   $("#modalStars").innerHTML = `<span class="earned">🎁</span>`;
   clearModalArt();
-  $("#modalTitle").textContent = "Ежедневный бонус";
-  $("#modalText").textContent = "Заходи каждый день и получай волшебные бонусы для прохождения уровней!";
-  $("#modalReward").innerHTML = `<div style="color:var(--muted);font-size:0.95rem">Нажми «Забрать», чтобы получить случайный бонус.</div>`;
+  $("#modalTitle").textContent = "Ежедневный бонус — неделя наград";
+  $("#modalText").textContent = allClaimed
+    ? "Неделя завершена! Новый цикл начинается с первого дня. Забери награду дня."
+    : `Сегодня день ${day} из 7. Забери свою награду и отмечай дни галочками!`;
+  $("#modalReward").innerHTML =
+    `<div style="color:var(--muted);font-size:0.95rem;margin-bottom:8px">Награда дня ${day}: <strong style="color:var(--gold)">${dailyRewardLabel(reward)}</strong></div>`
+    + weekTableHtml();
+
   const actions = $("#modalActions");
   actions.innerHTML = "";
   const laterBtn = document.createElement("button");
   laterBtn.className = "btn btn-secondary";
   laterBtn.textContent = "Позже";
   laterBtn.addEventListener("click", () => { dailyRewardDismissedThisSession = true; hideModal(); });
+  actions.appendChild(laterBtn);
+
   const claimBtn = document.createElement("button");
   claimBtn.className = "btn btn-primary";
   claimBtn.textContent = "Забрать";
   claimBtn.addEventListener("click", () => {
-    const reward = claimDailyReward(state);
-    if (!reward) { hideModal(); return; }
+    const res = claimDailyReward(state);
+    if (!res) { hideModal(); return; }
     saveState(state);
     updateBoosterUI();
     sfxBuy();
     burstConfetti();
-    const names = { hammer: "Молоток 🔨", bomb: "Бомба 💣", shuffle: "Перемешивание 🔀" };
     $("#modalStars").innerHTML = `<span class="earned">✨</span>`;
     $("#modalTitle").textContent = "Бонус получен!";
-    $("#modalText").textContent = `Ты получил: ${names[reward.kind] || reward.kind} ×${reward.amount}`;
-    $("#modalReward").innerHTML = `<div style="color:var(--muted);font-size:0.95rem">Бонус добавлен в инвентарь и не исчезнет после перезапуска уровня.</div>`;
+    $("#modalText").textContent = `День ${res.day} — награда получена: ${dailyRewardLabel(res.reward)}.`;
+    $("#modalReward").innerHTML =
+      `<div style="color:var(--muted);font-size:0.95rem;margin-bottom:8px">Добавлено в инвентарь. Завтра откроется следующий день недели.</div>`
+      + weekTableHtml();
+    // анимация новой галочки
+    const checks = $("#modal").querySelectorAll(".daily-day.is-claimed .daily-check");
+    const last = checks[checks.length - 1];
+    if (last) { last.classList.remove("star-pop"); void last.offsetWidth; last.classList.add("star-pop"); }
     actions.innerHTML = "";
     const okBtn = document.createElement("button");
     okBtn.className = "btn btn-primary";
     okBtn.textContent = "Отлично";
-    okBtn.addEventListener("click", hideModal);
+    okBtn.addEventListener("click", () => { dailyRewardDismissedThisSession = true; hideModal(); });
     actions.appendChild(okBtn);
   });
-  actions.append(laterBtn, claimBtn);
+  actions.appendChild(claimBtn);
+
   cancelModalHide();
   modal.classList.remove("hidden");
 }

@@ -10,6 +10,7 @@ function defaultState() {
     dailyRewardLastClaim: null, // "YYYY-MM-DD"
     locationRewardsClaimed: [], // garden ids
     storySeen: [],              // dialogue ids already shown
+    dailyWeekClaimed: [],       // day numbers (1..7) claimed this week
   };
 }
 
@@ -23,6 +24,7 @@ function normalizeState(s) {
     boosters,
     locationRewardsClaimed: Array.isArray(s.locationRewardsClaimed) ? s.locationRewardsClaimed : [],
     storySeen: Array.isArray(s.storySeen) ? s.storySeen : [],
+    dailyWeekClaimed: Array.isArray(s.dailyWeekClaimed) ? s.dailyWeekClaimed.filter((n) => n >= 1 && n <= 7) : [],
     dailyRewardLastClaim: typeof s.dailyRewardLastClaim === "string" ? s.dailyRewardLastClaim : null,
   };
 }
@@ -104,17 +106,42 @@ export function todayKey(d = new Date()) {
   return `${y}-${m}-${day}`;
 }
 
+// Награды недели: день 1..7 (7-й — все три бустера)
+export const DAILY_REWARDS = [
+  { hammer: 1 },
+  { bomb: 1 },
+  { shuffle: 1 },
+  { hammer: 2 },
+  { bomb: 2 },
+  { shuffle: 2 },
+  { hammer: 1, bomb: 1, shuffle: 1 },
+];
+
 export function canClaimDailyReward(state, now = new Date()) {
   return state.dailyRewardLastClaim !== todayKey(now);
 }
 
+// Какой день недели предстоит забрать (1..7). После 7-го цикл начинается заново.
+export function nextDailyDay(state) {
+  const claimed = state.dailyWeekClaimed || [];
+  for (let d = 1; d <= 7; d++) if (!claimed.includes(d)) return d;
+  return 1;
+}
+
 export function claimDailyReward(state, now = new Date()) {
   if (!canClaimDailyReward(state, now)) return null;
-  const kinds = ["hammer", "bomb", "shuffle"];
-  const kind = kinds[Math.floor(Math.random() * kinds.length)];
-  addBoosters(state, { [kind]: 1 });
+  let day = nextDailyDay(state);
+  const claimed = state.dailyWeekClaimed || [];
+  // неделя забрана полностью — начинаем новую
+  if (claimed.length >= 7) {
+    state.dailyWeekClaimed = [];
+    day = 1;
+  }
+  const reward = DAILY_REWARDS[day - 1];
+  addBoosters(state, reward);
   state.dailyRewardLastClaim = todayKey(now);
-  return { kind, amount: 1 };
+  state.dailyWeekClaimed = [...(state.dailyWeekClaimed || []), day];
+  return { day, reward };
 }
 
 export function isLocationRewardClaimed(state, gardenId) {

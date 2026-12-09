@@ -1321,3 +1321,62 @@ body:has(#screen-game.active) .main-nav { opacity: 0; pointer-events: none; tran
   .dialogue-text { min-height: 5.4em; }
   .dialogue-hint { font-size: 0.8rem; }
 }
+
+/* ---------- Daily bonus week table (v48) ---------- */
+.daily-week {
+  display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px;
+  margin-top: 6px;
+}
+.daily-day {
+  position: relative; display: flex; flex-direction: column; align-items: center;
+  gap: 2px; padding: 8px 2px 7px; border-radius: 14px;
+  background: rgba(255,255,255,0.07);
+  border: 1px solid rgba(255,255,255,0.14);
+  transition: transform 0.2s ease, background 0.3s ease, border-color 0.3s ease;
+}
+.daily-day .daily-num {
+  font-size: 0.66rem; font-weight: 700; letter-spacing: 0.04em;
+  color: var(--muted); text-transform: uppercase;
+}
+.daily-day .daily-icon { font-size: 1.35rem; line-height: 1.1; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.35)); }
+.daily-day .daily-amt { font-size: 0.7rem; font-weight: 700; color: var(--text); }
+.daily-day.is-claimed {
+  background: rgba(120, 220, 160, 0.16);
+  border-color: rgba(120, 235, 170, 0.55);
+  transform: translateY(-2px);
+}
+.daily-day.is-claimed .daily-num { color: #9ff0c8; }
+.daily-day.is-next {
+  background: rgba(255, 216, 74, 0.14);
+  border-color: rgba(255, 216, 74, 0.65);
+  animation: dailyPulse 1.5s ease-in-out infinite;
+}
+.daily-day.is-next .daily-num { color: var(--gold); }
+@keyframes dailyPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 216, 74, 0.45); transform: translateY(0); }
+  50% { box-shadow: 0 0 0 6px rgba(255, 216, 74, 0); transform: translateY(-3px); }
+}
+.daily-check {
+  position: absolute; top: -8px; right: -6px;
+  width: 20px; height: 20px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: linear-gradient(135deg, #5fd694, #2fae6f);
+  color: #fff; font-size: 0.72rem; font-weight: 800;
+  box-shadow: 0 3px 8px rgba(20, 80, 50, 0.5);
+  border: 1.5px solid rgba(255,255,255,0.65);
+}
+.daily-check.star-pop { animation: dailyCheckPop 0.55s cubic-bezier(.2,1.6,.4,1); }
+@keyframes dailyCheckPop {
+  0% { transform: scale(0); opacity: 0; }
+  60% { transform: scale(1.5); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@media (max-width: 520px) {
+  .daily-week { gap: 4px; }
+  .daily-day { padding: 6px 1px 5px; border-radius: 10px; }
+  .daily-day .daily-num { font-size: 0.56rem; }
+  .daily-day .daily-icon { font-size: 1.05rem; }
+  .daily-day .daily-amt { font-size: 0.6rem; }
+  .daily-check { width: 16px; height: 16px; font-size: 0.6rem; top: -6px; right: -4px; }
+}
