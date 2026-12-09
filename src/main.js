@@ -1,11 +1,11 @@
-import { LEVELS, UPGRADES, GARDENS, TILE_TYPES, STORY_INTRO, STORY_DIALOGUES, DIALOGUE_CHARACTERS } from "./data.js?v=49";
+import { LEVELS, UPGRADES, GARDENS, TILE_TYPES, STORY_INTRO, STORY_DIALOGUES, DIALOGUE_CHARACTERS } from "./data.js?v=50";
 import {
   loadState, saveState, totalStarsEarned, starBank, starsSpent,
   isLevelUnlocked, recordLevelResult, buildUpgrade,
   getBoosterCount, spendBooster, addBoosters,
   canClaimDailyReward, claimDailyReward, nextDailyDay, DAILY_REWARDS, isLocationRewardClaimed, claimLocationReward
-} from "./state.js?v=49";
-import { GameEngine, SIZE } from "./engine.js?v=49";
+} from "./state.js?v=50";
+import { GameEngine, SIZE } from "./engine.js?v=50";
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -63,7 +63,6 @@ function applyTheme() {
   document.body.dataset.theme = t;
   const labels = { default: "🎨 Тема", night: "🌙 Ночь", autumn: "🍂 Осень", winter: "❄️ Зима" };
   const label = labels[t] || labels.default;
-  const hb = $("#homeThemeBtn"); if (hb) hb.textContent = label;
   const tb = $("#themeBtn"); if (tb) tb.title = `Тема: ${label}`;
 }
 function cycleTheme() {
@@ -183,7 +182,6 @@ $("#soundBtn").addEventListener("click", () => {
   if (soundEnabled) ensureAudio();
 });
 $("#themeBtn")?.addEventListener("click", cycleTheme);
-$("#homeThemeBtn")?.addEventListener("click", cycleTheme);
 
 function nextPlayableLevel() {
   for (const level of LEVELS) {
