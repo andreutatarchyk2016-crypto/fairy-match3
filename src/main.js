@@ -1,11 +1,11 @@
-import { LEVELS, UPGRADES, GARDENS, TILE_TYPES, STORY_INTRO } from "./data.js?v=43";
+import { LEVELS, UPGRADES, GARDENS, TILE_TYPES, STORY_INTRO } from "./data.js?v=44";
 import {
   loadState, saveState, totalStarsEarned, starBank, starsSpent,
   isLevelUnlocked, recordLevelResult, buildUpgrade,
   getBoosterCount, spendBooster, addBoosters,
   canClaimDailyReward, claimDailyReward, isLocationRewardClaimed, claimLocationReward
-} from "./state.js?v=43";
-import { GameEngine, SIZE } from "./engine.js?v=43";
+} from "./state.js?v=44";
+import { GameEngine, SIZE } from "./engine.js?v=44";
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -1645,8 +1645,14 @@ function showEndModal(snap) {
   mapBtn.textContent = "К уровням";
   mapBtn.addEventListener("click", () => { hideModal(); showScreen("path"); renderMap(); });
 
+  const homeBtn = document.createElement("button");
+  homeBtn.className = "btn btn-ghost";
+  homeBtn.textContent = "На главную";
+  homeBtn.addEventListener("click", () => { hideModal(); showScreen("home"); renderMap(); });
+
   actions.appendChild(retryBtn);
   if (won) {
+    actions.appendChild(homeBtn);
     const next = LEVELS.find((l) => l.id === level.id + 1);
     if (next) {
       const nextBtn = document.createElement("button");
