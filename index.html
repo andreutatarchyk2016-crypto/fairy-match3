@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700;900&family=Cormorant+Garamond:wght@500;600;700&family=Gabriela&family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=44">
+  <link rel="stylesheet" href="./styles.css?v=45">
 </head>
 <body>
   <div id="app">
@@ -57,6 +57,7 @@
           </div>
 
           <nav class="menu-buttons" aria-label="Главное меню">
+            <button class="menu-btn menu-btn-secondary" id="navStoryBtn" type="button">История</button>
             <button class="menu-btn menu-btn-secondary" id="navForestBtn" type="button">Сказочный мир</button>
             <button class="menu-btn menu-btn-primary" id="navPlayBtn" type="button">В путь</button>
             <button class="menu-btn menu-btn-secondary" id="navAchievementsBtn" type="button">Достижения</button>
@@ -94,6 +95,7 @@
           </div>
           <div id="gardenTabs" class="garden-tabs"></div>
           <p id="gardenStory" class="garden-story"></p>
+          <div id="guardianRow" class="guardian-row hidden"></div>
           <div class="world-scene world-scene-large" id="worldScene">
             <div class="world-layer world-layer-bw" id="worldBw"></div>
             <div class="world-layer world-layer-color" id="worldColor"></div>
@@ -115,7 +117,7 @@
               <div class="hud-progress"><div class="hud-progress-fill" id="goalProgressFill"></div></div>
             </div>
             <div class="hud-right">
-              <button class="hud-btn hud-hint-btn" id="hintBtn" aria-label="Подсказка феи" title="Подсказка феи">🧚</button>
+              <button class="hud-btn hud-hint-btn" id="hintBtn" aria-label="Подсказка Сияйко" title="Подсказка Сияйко">🧚</button>
               <div class="hud-chip"><span class="hud-chip-label">Ходы</span><strong id="movesText">0</strong></div>
               <div class="hud-chip"><span class="hud-chip-label">Счёт</span><strong id="scoreText">0</strong></div>
             </div>
@@ -157,6 +159,7 @@
     <div id="modal" class="modal hidden" role="dialog" aria-modal="true">
       <div id="confetti" class="confetti" aria-hidden="true"></div>
       <div class="modal-card">
+        <div id="modalArt" class="modal-art hidden" aria-hidden="true"></div>
         <div class="modal-stars" id="modalStars"></div>
         <h2 id="modalTitle"></h2>
         <p id="modalText" class="modal-text"></p>
@@ -166,6 +169,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=44"></script>
+  <script type="module" src="./src/main.js?v=45"></script>
 </body>
 </html>

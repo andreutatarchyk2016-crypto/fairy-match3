@@ -1,11 +1,11 @@
-import { LEVELS, UPGRADES, GARDENS, TILE_TYPES, STORY_INTRO } from "./data.js?v=44";
+import { LEVELS, UPGRADES, GARDENS, TILE_TYPES, STORY_INTRO } from "./data.js?v=45";
 import {
   loadState, saveState, totalStarsEarned, starBank, starsSpent,
   isLevelUnlocked, recordLevelResult, buildUpgrade,
   getBoosterCount, spendBooster, addBoosters,
   canClaimDailyReward, claimDailyReward, isLocationRewardClaimed, claimLocationReward
-} from "./state.js?v=44";
-import { GameEngine, SIZE } from "./engine.js?v=44";
+} from "./state.js?v=45";
+import { GameEngine, SIZE } from "./engine.js?v=45";
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -201,6 +201,7 @@ function showAchievementsModal() {
   const built = state.upgradesBuilt.length;
   $("#confetti").innerHTML = "";
   $("#modalStars").innerHTML = "🏆";
+  clearModalArt();
   $("#modalTitle").textContent = "Достижения";
   $("#modalText").textContent = "Твои волшебные успехи в Сказочном Саду.";
   $("#modalReward").innerHTML = `
@@ -242,6 +243,7 @@ $("#heroineImg")?.addEventListener("click", () => {
 $("#navPlayBtn")?.addEventListener("click", () => { ensureAudio(); gardenPickedByUser = false; renderMap(); showScreen("path"); });
 $("#navForestBtn")?.addEventListener("click", () => { ensureAudio(); renderMap(); showScreen("world"); });
 $("#navAchievementsBtn")?.addEventListener("click", () => { ensureAudio(); showAchievementsModal(); });
+$("#navStoryBtn")?.addEventListener("click", () => { ensureAudio(); showStoryModal(0); });
 
 // ---------- Visual FX ----------
 function initSparkles() {
@@ -817,6 +819,7 @@ function showUpgradeModal(upgrade, garden) {
   const canBuy = !built && bank >= upgrade.cost;
 
   $("#modalStars").innerHTML = `<span class="modal-icon">${upgrade.icon || "✨"}</span>`;
+  clearModalArt();
   $("#modalTitle").textContent = upgrade.name;
   $("#modalText").textContent = upgrade.desc || "";
   $("#modalReward").innerHTML = built
@@ -862,6 +865,29 @@ function renderWorld() {
   selectedGardenId = garden.id;
   $("#gardenTitle").textContent = garden.name;
   $("#gardenStory").textContent = garden.story;
+
+  const guardianRow = $("#guardianRow");
+  if (guardianRow) {
+    if (garden.guardian) {
+      guardianRow.classList.remove("hidden");
+      guardianRow.innerHTML = "";
+      const gImg = document.createElement("img");
+      gImg.className = "guardian-img";
+      gImg.src = garden.guardian.img;
+      gImg.alt = garden.guardian.name;
+      const gSay = document.createElement("div");
+      gSay.className = "guardian-say";
+      const gName = document.createElement("strong");
+      gName.textContent = garden.guardian.name;
+      const gLine = document.createElement("p");
+      gLine.textContent = garden.guardian.line;
+      gSay.append(gName, gLine);
+      guardianRow.append(gImg, gSay);
+    } else {
+      guardianRow.classList.add("hidden");
+      guardianRow.innerHTML = "";
+    }
+  }
 
   const tabs = $("#gardenTabs");
   tabs.innerHTML = "";
@@ -1070,9 +1096,16 @@ function showFairyHint(msg) {
   }
   const hint = $("#fairyHint");
   if (hint) {
-    hint.textContent = msg || (move ? "Люмина подсказывает: попробуй этот ход ✨" : "Люмина: ходов не видно — попробуй перезапустить уровень.");
+    hint.innerHTML = "";
+    const img = document.createElement("img");
+    img.className = "fairy-hint-img";
+    img.src = "./img/chars/siyaiko.png";
+    img.alt = "";
+    const msgEl = document.createElement("span");
+    msgEl.textContent = msg || (move ? "Сияйко подсказывает: попробуй этот ход ✨" : "Сияйко: ходов не видно — попробуй перезапустить уровень.");
+    hint.append(img, msgEl);
     hint.classList.remove("hidden");
-    setTimeout(() => { if (hint.textContent === hint.textContent) hint.classList.add("hidden"); }, 3500);
+    setTimeout(() => { hint.classList.add("hidden"); }, 3500);
   }
 }
 function scheduleIdleHint() {
@@ -1080,10 +1113,10 @@ function scheduleIdleHint() {
   if (!engine || engine.over) return;
   hintIdleTimer = setTimeout(() => {
     if (!engine || engine.over || engine.busy) return;
-    showFairyHint("Люмина: вижу хороший ход! Попробуй подсвеченные фишки ✨");
+    showFairyHint("Сияйко: вижу хороший ход! Попробуй подсвеченные фишки ✨");
   }, 12000);
 }
-$("#hintBtn")?.addEventListener("click", () => { ensureAudio(); showFairyHint("Люмина подсказывает: попробуй этот ход ✨"); });
+$("#hintBtn")?.addEventListener("click", () => { ensureAudio(); showFairyHint("Сияйко подсказывает: попробуй этот ход ✨"); });
 
 function updateBoosterUI() {
   const map = { hammer: "boosterHammer", bomb: "boosterBomb", shuffle: "boosterShuffle" };
@@ -1549,6 +1582,87 @@ function setupSwipe() {
 }
 
 // ---------- Modal ----------
+function setModalArt(src, opts = {}) {
+  const el = $("#modalArt");
+  if (!el) return;
+  el.innerHTML = "";
+  const img = document.createElement("img");
+  img.src = src;
+  img.alt = opts.alt || "";
+  el.classList.toggle("is-cutout", !!opts.cutout);
+  el.appendChild(img);
+  el.classList.remove("hidden");
+}
+function clearModalArt() {
+  const el = $("#modalArt");
+  if (!el) return;
+  el.classList.add("hidden");
+  el.innerHTML = "";
+}
+
+const STORY_SCENES = [
+  {
+    art: "./img/chars/lumina-story.webp",
+    alt: "Фея Люмина в цветущем саду",
+    title: "Когда-то долина сияла",
+    text: "Фея Люмина росла в саду, где каждый цветок хранил маленькую звезду. Потом пришёл серый туман — и все краски исчезли из мира.",
+  },
+  {
+    art: "./img/chars/mist-lord.png",
+    cutout: true,
+    alt: "Владыка мглы",
+    title: "Владыка Мглы",
+    text: "Он украл краски долины и запер их в своих бутылях. Без цветов волшебные земли засыпают одна за другой — пока кто-то не вернёт свет комбинациями из фишек.",
+  },
+  {
+    art: "./img/chars/siyaiko.png",
+    cutout: true,
+    alt: "Светлячок Сияйко",
+    title: "Твой помощник — Сияйко",
+    text: "Светлячок знает каждую тропу и подскажет ход, если застрянешь: просто нажми ✧ в углу игрового поля. Пора возвращать краски!",
+  },
+];
+
+function showStoryModal(beat) {
+  const scene = STORY_SCENES[beat];
+  if (!scene) return;
+  $("#confetti").innerHTML = "";
+  const stars = $("#modalStars");
+  stars.innerHTML = "";
+  stars.style.display = "none";
+  setModalArt(scene.art, { alt: scene.alt, cutout: scene.cutout });
+  $("#modalTitle").textContent = scene.title;
+  $("#modalText").textContent = scene.text;
+  $("#modalReward").innerHTML = `<div style="color:var(--muted);font-size:0.9rem">${beat + 1} / ${STORY_SCENES.length}</div>`;
+  const actions = $("#modalActions");
+  actions.innerHTML = "";
+  if (beat > 0) {
+    const backBtn = document.createElement("button");
+    backBtn.className = "btn btn-secondary";
+    backBtn.textContent = "Назад";
+    backBtn.addEventListener("click", () => showStoryModal(beat - 1));
+    actions.appendChild(backBtn);
+  } else {
+    const closeBtn = document.createElement("button");
+    closeBtn.className = "btn btn-secondary";
+    closeBtn.textContent = "Закрыть";
+    closeBtn.addEventListener("click", hideModal);
+    actions.appendChild(closeBtn);
+  }
+  const nextBtn = document.createElement("button");
+  nextBtn.className = "btn btn-primary";
+  if (beat < STORY_SCENES.length - 1) {
+    nextBtn.textContent = "Далее";
+    nextBtn.addEventListener("click", () => showStoryModal(beat + 1));
+  } else {
+    nextBtn.textContent = "В путь!";
+    nextBtn.addEventListener("click", () => { hideModal(); ensureAudio(); gardenPickedByUser = false; renderMap(); showScreen("path"); });
+  }
+  actions.appendChild(nextBtn);
+  cancelModalHide();
+  $("#modal").classList.remove("hidden");
+}
+
 function showLevelBrief(levelId) {
   const level = LEVELS.find((l) => l.id === levelId);
   if (!level) return;
@@ -1561,6 +1675,9 @@ function showLevelBrief(levelId) {
   const [s1, s2, s3] = level.starThresholds;
   $("#confetti").innerHTML = "";
   $("#modalStars").innerHTML = [1,2,3].map(i => `<span class="${i <= stars ? "earned" : ""}">★</span>`).join("");
+  const briefGarden = GARDENS.find((g) => g.id === level.gardenId);
+  if (briefGarden?.guardian) setModalArt(briefGarden.guardian.img, { alt: briefGarden.guardian.name, cutout: briefGarden.guardian.cutout });
+  else clearModalArt();
   $("#modalTitle").textContent = `Уровень ${level.id}: ${level.title}`;
   $("#modalText").textContent = level.story;
   const vineNote = level.goal.type === "vines" ? `<div style="margin-top:8px;color:#b8f0a2">🌿 Составляй комбинации рядом с лозой, чтобы освободить фишки.</div>` : "";
@@ -1612,6 +1729,8 @@ function showEndModal(snap) {
   const modal = $("#modal");
   const starsEl = $("#modalStars");
   starsEl.innerHTML = [1,2,3].map(i => `<span class="${i <= stars ? "earned" : ""}">★</span>`).join("");
+  clearModalArt();
+  if (!won) setModalArt("./img/chars/mist-lord.png", { alt: "Владыка мглы", cutout: true });
 
   $("#modalTitle").textContent = won ? "Уровень пройден!" : "Ходы закончились";
   const gained = won ? Math.max(0, stars - prevStars) : 0;
@@ -1683,6 +1802,8 @@ function cancelModalHide() {
 function hideModal() {
   const m = $("#modal");
   $("#confetti").innerHTML = "";
+  const stars = $("#modalStars");
+  if (stars) stars.style.display = "";
   if (m.classList.contains("hidden")) return;
   if (modalHideTimer) return; // already closing
   m.classList.add("closing");
@@ -1701,6 +1822,7 @@ function showDailyRewardModal() {
   const modal = $("#modal");
   $("#confetti").innerHTML = "";
   $("#modalStars").innerHTML = `<span class="earned">🎁</span>`;
+  clearModalArt();
   $("#modalTitle").textContent = "Ежедневный бонус";
   $("#modalText").textContent = "Заходи каждый день и получай волшебные бонусы для прохождения уровней!";
   $("#modalReward").innerHTML = `<div style="color:var(--muted);font-size:0.95rem">Нажми «Забрать», чтобы получить случайный бонус.</div>`;

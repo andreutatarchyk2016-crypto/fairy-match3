@@ -1208,3 +1208,48 @@ body:has(#screen-game.active) .main-nav { opacity: 0; pointer-events: none; tran
 .bird-wing-r { animation: birdFlapR var(--flap, 0.45s) ease-in-out infinite; }
 @keyframes birdFlapL { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-26deg); } }
 @keyframes birdFlapR { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(26deg); } }
+
+/* ---------- Character art integration (v45) ---------- */
+.modal-art { display: flex; justify-content: center; margin: 0 auto 4px; }
+.modal-art.hidden { display: none; }
+.modal-art img {
+  max-width: min(280px, 72%); max-height: 210px;
+  border-radius: 20px; border: 1px solid rgba(255,216,74,0.35);
+  box-shadow: 0 12px 30px rgba(10,4,30,0.4); object-fit: cover;
+  animation: charFloat 3.4s ease-in-out infinite;
+}
+.modal-art.is-cutout img {
+  border: none; border-radius: 0; background: none; object-fit: contain;
+  max-height: 190px; filter: drop-shadow(0 10px 22px rgba(10,4,30,0.45));
+}
+@keyframes charFloat { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+
+.guardian-row {
+  display: flex; align-items: center; gap: 14px;
+  margin: 10px auto 4px; max-width: 640px; padding: 10px 14px;
+  border-radius: 20px; background: rgba(255,255,255,0.07);
+  border: 1px solid rgba(255,216,74,0.25); backdrop-filter: blur(6px);
+  text-align: left; animation: popIn 0.4s cubic-bezier(.2,1,.2,1);
+}
+.guardian-row.hidden { display: none; }
+.guardian-img {
+  width: 74px; height: 74px; border-radius: 16px; flex: none;
+  object-fit: cover; object-position: center 18%;
+  border: 2px solid rgba(255,216,74,0.5);
+  background: radial-gradient(circle at 50% 30%, rgba(255,255,255,0.28), rgba(120,90,180,0.35));
+  animation: charFloat 3.6s ease-in-out infinite;
+}
+.guardian-say strong { color: var(--gold); font-family: "Cinzel Decorative", "Cinzel", serif; display: block; margin-bottom: 2px; font-size: 1rem; }
+.guardian-say p { margin: 0; color: var(--muted); font-size: 0.92rem; line-height: 1.45; }
+
+.fairy-hint { display: flex; align-items: center; justify-content: center; gap: 10px; text-align: left; }
+.fairy-hint-img { width: 54px; height: 54px; object-fit: contain; flex: none; animation: siyaikoBob 1.7s ease-in-out infinite; }
+@keyframes siyaikoBob { 0%,100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-6px) rotate(3deg); } }
+
+@media (max-width: 520px) {
+  .modal-art img { max-height: 160px; }
+  .modal-art.is-cutout img { max-height: 140px; }
+  .guardian-img { width: 60px; height: 60px; }
+  .guardian-row { gap: 10px; padding: 8px 12px; }
+  .fairy-hint-img { width: 44px; height: 44px; }
+}
