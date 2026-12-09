@@ -1,11 +1,11 @@
-import { LEVELS, UPGRADES, GARDENS, TILE_TYPES, STORY_INTRO } from "./data.js?v=45";
+import { LEVELS, UPGRADES, GARDENS, TILE_TYPES, STORY_INTRO, STORY_DIALOGUES, DIALOGUE_CHARACTERS } from "./data.js?v=46";
 import {
   loadState, saveState, totalStarsEarned, starBank, starsSpent,
   isLevelUnlocked, recordLevelResult, buildUpgrade,
   getBoosterCount, spendBooster, addBoosters,
   canClaimDailyReward, claimDailyReward, isLocationRewardClaimed, claimLocationReward
-} from "./state.js?v=45";
-import { GameEngine, SIZE } from "./engine.js?v=45";
+} from "./state.js?v=46";
+import { GameEngine, SIZE } from "./engine.js?v=46";
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -240,7 +240,7 @@ $("#heroineImg")?.addEventListener("click", () => {
   heroineSpeechTimer = setTimeout(() => bubble.classList.remove("is-visible"), 4000);
 });
 
-$("#navPlayBtn")?.addEventListener("click", () => { ensureAudio(); gardenPickedByUser = false; renderMap(); showScreen("path"); });
+$("#navPlayBtn")?.addEventListener("click", () => { ensureAudio(); gardenPickedByUser = false; renderMap(); showScreen("path"); scheduleIntroDialogue(); });
 $("#navForestBtn")?.addEventListener("click", () => { ensureAudio(); renderMap(); showScreen("world"); });
 $("#navAchievementsBtn")?.addEventListener("click", () => { ensureAudio(); showAchievementsModal(); });
 $("#navStoryBtn")?.addEventListener("click", () => { ensureAudio(); showStoryModal(0); });
@@ -1582,6 +1582,107 @@ function setupSwipe() {
 }
 
 // ---------- Modal ----------
+// ---------- Story dialogue ----------
+const dialogueState = { open: false, lines: [], idx: 0, timer: 0, onDone: null };
+
+function dialogueLineDelay(text) {
+  return Math.min(7500, 1800 + text.length * 65);
+}
+
+function markDialogueSeen(id) {
+  if (!state.storySeen.includes(id)) {
+    state.storySeen.push(id);
+    saveState(state);
+  }
+}
+
+function pendingDialogueForLevel(levelId) {
+  return STORY_DIALOGUES.find((d) => d.beforeLevel === levelId && !state.storySeen.includes(d.id)) || null;
+}
+
+function showDialogue(dlg, onDone) {
+  if (!dlg || dialogueState.open) { onDone?.(); return; }
+  dialogueState.open = true;
+  dialogueState.lines = dlg.lines;
+  dialogueState.idx = -1;
+  dialogueState.onDone = onDone || null;
+  $("#dialogue").classList.remove("hidden");
+  advanceDialogue();
+}
+
+function advanceDialogue() {
+  clearTimeout(dialogueState.timer);
+  dialogueState.idx++;
+  if (dialogueState.idx >= dialogueState.lines.length) { closeDialogue(); return; }
+  const line = dialogueState.lines[dialogueState.idx];
+  const ch = DIALOGUE_CHARACTERS[line.who] || DIALOGUE_CHARACTERS.lumina;
+
+  const charImg = $("#dialogueChar");
+  charImg.src = ch.img;
+  charImg.alt = ch.name;
+  charImg.className = "dialogue-char " + (ch.cls || "");
+  charImg.style.animation = "none";
+  void charImg.offsetHeight; // reflow to restart animation
+  charImg.style.animation = "";
+
+  const nameEl = $("#dialogueName");
+  nameEl.textContent = ch.name;
+  nameEl.className = "dialogue-name " + (ch.cls || "");
+
+  const textEl = $("#dialogueText");
+  textEl.classList.remove("is-typing");
+  void textEl.offsetHeight;
+  textEl.textContent = line.text;
+  textEl.classList.add("is-typing");
+
+  const dur = dialogueLineDelay(line.text);
+  const fill = $("#dialogueBarFill");
+  fill.style.transition = "none";
+  fill.style.width = "0%";
+  void fill.offsetWidth; // sync reflow so the transition restarts
+  fill.style.transition = `width ${dur}ms linear`;
+  fill.style.width = "100%";
+  clearTimeout(dialogueState.timer);
+  dialogueState.timer = setTimeout(advanceDialogue, dur);
+}
+
+function closeDialogue() {
+  clearTimeout(dialogueState.timer);
+  if (!dialogueState.open) return;
+  dialogueState.open = false;
+  $("#dialogue").classList.add("hidden");
+  const done = dialogueState.onDone;
+  dialogueState.onDone = null;
+  done?.();
+}
+
+$("#dialogue")?.addEventListener("click", (e) => {
+  if (e.target.closest("#dialogueSkip")) return;
+  if (!dialogueState.open) return;
+  ensureAudio();
+  advanceDialogue();
+});
+$("#dialogueSkip")?.addEventListener("click", (e) => {
+  e.stopPropagation();
+  closeDialogue();
+});
+document.addEventListener("keydown", (e) => {
+  if (!dialogueState.open) return;
+  if (e.key === " " || e.key === "Enter") { e.preventDefault(); advanceDialogue(); }
+  if (e.key === "Escape") closeDialogue();
+});
+
+function scheduleIntroDialogue() {
+  setTimeout(() => {
+    if (dialogueState.open || !$("#screen-path")?.classList.contains("active")) return;
+    const intro = pendingDialogueForLevel(1);
+    if (!intro) return;
+    markDialogueSeen(intro.id);
+    showDialogue(intro, null);
+  }, 700);
+}
+
+// ---------- Modal ----------
 function setModalArt(src, opts = {}) {
   const el = $("#modalArt");
   if (!el) return;
@@ -1664,6 +1765,12 @@ function showStoryModal(beat) {
 }
 
 function showLevelBrief(levelId) {
+  const pendingDlg = pendingDialogueForLevel(levelId);
+  if (pendingDlg) {
+    markDialogueSeen(pendingDlg.id);
+    showDialogue(pendingDlg, () => showLevelBrief(levelId));
+    return;
+  }
   const level = LEVELS.find((l) => l.id === levelId);
   if (!level) return;
   const stars = state.starsEarned[levelId] || 0;

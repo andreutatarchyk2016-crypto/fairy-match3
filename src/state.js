@@ -9,6 +9,7 @@ function defaultState() {
     boosters: { hammer: 3, bomb: 3, shuffle: 3 },
     dailyRewardLastClaim: null, // "YYYY-MM-DD"
     locationRewardsClaimed: [], // garden ids
+    storySeen: [],              // dialogue ids already shown
   };
 }
 
@@ -21,6 +22,7 @@ function normalizeState(s) {
     ...s,
     boosters,
     locationRewardsClaimed: Array.isArray(s.locationRewardsClaimed) ? s.locationRewardsClaimed : [],
+    storySeen: Array.isArray(s.storySeen) ? s.storySeen : [],
     dailyRewardLastClaim: typeof s.dailyRewardLastClaim === "string" ? s.dailyRewardLastClaim : null,
   };
 }

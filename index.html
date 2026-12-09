@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700;900&family=Cormorant+Garamond:wght@500;600;700&family=Gabriela&family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=45">
+  <link rel="stylesheet" href="./styles.css?v=46">
 </head>
 <body>
   <div id="app">
@@ -156,6 +156,22 @@
       </section>
     </main>
 
+    <!-- STORY DIALOGUE -->
+    <div id="dialogue" class="dialogue hidden" role="dialog" aria-modal="true" aria-label="Сюжетная беседа">
+      <div class="dialogue-stage">
+        <img id="dialogueChar" class="dialogue-char" src="" alt="">
+        <div class="dialogue-bubble">
+          <div class="dialogue-name" id="dialogueName"></div>
+          <p class="dialogue-text" id="dialogueText"></p>
+          <div class="dialogue-bar"><div id="dialogueBarFill"></div></div>
+        </div>
+      </div>
+      <div class="dialogue-controls">
+        <span class="dialogue-hint">Тапни по экрану, чтобы продолжить ▸</span>
+        <button class="btn btn-ghost" id="dialogueSkip" type="button">Пропустить ▸▸</button>
+      </div>
+    </div>
+
     <div id="modal" class="modal hidden" role="dialog" aria-modal="true">
       <div id="confetti" class="confetti" aria-hidden="true"></div>
       <div class="modal-card">
@@ -169,6 +185,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=45"></script>
+  <script type="module" src="./src/main.js?v=46"></script>
 </body>
 </html>
