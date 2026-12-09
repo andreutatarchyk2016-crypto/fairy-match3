@@ -1380,3 +1380,35 @@ body:has(#screen-game.active) .main-nav { opacity: 0; pointer-events: none; tran
   .daily-day .daily-amt { font-size: 0.6rem; }
   .daily-check { width: 16px; height: 16px; font-size: 0.6rem; top: -6px; right: -4px; }
 }
+
+/* ---------- Daily bonus side button (v49) ---------- */
+.daily-side-btn {
+  position: fixed; right: 12px; top: 38%; z-index: 90;
+  width: 54px; height: 54px; border-radius: 50%;
+  border: 2px solid rgba(255, 216, 74, 0.75);
+  background: radial-gradient(circle at 34% 28%, #fff6d8, #f5c344 58%, #c98a1b);
+  color: #4a2c00; font-size: 1.55rem; line-height: 1;
+  cursor: pointer; display: grid; place-items: center;
+  box-shadow: 0 10px 24px rgba(10, 4, 30, 0.45);
+  transition: transform 0.18s ease, background 0.3s ease;
+  animation: sideBtnGlow 1.9s ease-in-out infinite;
+}
+.daily-side-btn:hover { transform: scale(1.08); }
+.daily-side-btn:active { transform: scale(0.92); }
+.daily-side-btn.hidden { display: none; }
+.daily-side-btn.is-done {
+  background: radial-gradient(circle at 34% 28%, #d7ffe9, #5fd694 58%, #2fa368);
+  border-color: rgba(255, 255, 255, 0.8);
+  color: #fff; font-weight: 800; font-size: 1.35rem;
+  animation: none;
+  box-shadow: 0 8px 20px rgba(10, 60, 35, 0.4);
+}
+@keyframes sideBtnGlow {
+  0%, 100% { box-shadow: 0 10px 24px rgba(10,4,30,0.45), 0 0 0 0 rgba(255, 216, 74, 0.55); }
+  50% { box-shadow: 0 10px 24px rgba(10,4,30,0.45), 0 0 0 9px rgba(255, 216, 74, 0); }
+}
+
+@media (max-width: 520px) {
+  .daily-side-btn { width: 46px; height: 46px; font-size: 1.3rem; right: 8px; top: 34%; }
+  .daily-side-btn.is-done { font-size: 1.15rem; }
+}

@@ -1,11 +1,11 @@
-import { LEVELS, UPGRADES, GARDENS, TILE_TYPES, STORY_INTRO, STORY_DIALOGUES, DIALOGUE_CHARACTERS } from "./data.js?v=48";
+import { LEVELS, UPGRADES, GARDENS, TILE_TYPES, STORY_INTRO, STORY_DIALOGUES, DIALOGUE_CHARACTERS } from "./data.js?v=49";
 import {
   loadState, saveState, totalStarsEarned, starBank, starsSpent,
   isLevelUnlocked, recordLevelResult, buildUpgrade,
   getBoosterCount, spendBooster, addBoosters,
   canClaimDailyReward, claimDailyReward, nextDailyDay, DAILY_REWARDS, isLocationRewardClaimed, claimLocationReward
-} from "./state.js?v=48";
-import { GameEngine, SIZE } from "./engine.js?v=48";
+} from "./state.js?v=49";
+import { GameEngine, SIZE } from "./engine.js?v=49";
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -156,6 +156,8 @@ function initHomePathSparkles() {
 function showScreen(name) {
   $$(".screen").forEach((s) => s.classList.remove("active"));
   $(`#screen-${name}`).classList.add("active");
+  $("#dailySideBtn")?.classList.toggle("hidden", name !== "home");
+  if (name === "home") updateDailySideBtn();
   if (name === "world") requestAnimationFrame(() => renderWorld());
   if (name === "home" && !dailyRewardDismissedThisSession) {
     setTimeout(() => { if ($("#modal")?.classList.contains("hidden")) showDailyRewardModal(); }, 600);
@@ -1959,16 +1961,37 @@ function weekTableHtml() {
   return `<div class="daily-week">${cells}</div>`;
 }
 
-function showDailyRewardModal() {
-  if (!canClaimDailyReward(state)) return; // сегодня уже забрано — не показываем
+function showDailyRewardModal(force = false) {
+  if (!force && !canClaimDailyReward(state)) return; // сегодня уже забрано и не с кнопки — не показываем
   const modal = $("#modal");
+  const canClaim = canClaimDailyReward(state);
   const day = nextDailyDay(state);
   const reward = DAILY_REWARDS[day - 1];
   const allClaimed = (state.dailyWeekClaimed || []).length >= 7;
 
   $("#confetti").innerHTML = "";
-  $("#modalStars").innerHTML = `<span class="earned">🎁</span>`;
   clearModalArt();
+
+  const actions = $("#modalActions");
+  actions.innerHTML = "";
+
+  if (!canClaim) {
+    // просмотр с боковой кнопки, когда сегодняшняя награда уже получена
+    $("#modalStars").innerHTML = `<span class="earned">✓</span>`;
+    $("#modalTitle").textContent = "Ежедневный бонус";
+    $("#modalText").textContent = `Сегодня награда уже получена — галочка стоит. Приходи завтра, впереди день ${day} из 7!`;
+    $("#modalReward").innerHTML = weekTableHtml();
+    const closeBtn = document.createElement("button");
+    closeBtn.className = "btn btn-primary";
+    closeBtn.textContent = "Закрыть";
+    closeBtn.addEventListener("click", hideModal);
+    actions.appendChild(closeBtn);
+    cancelModalHide();
+    modal.classList.remove("hidden");
+    return;
+  }
+
+  $("#modalStars").innerHTML = `<span class="earned">🎁</span>`;
   $("#modalTitle").textContent = "Ежедневный бонус — неделя наград";
   $("#modalText").textContent = allClaimed
     ? "Неделя завершена! Новый цикл начинается с первого дня. Забери награду дня."
@@ -1977,8 +2000,6 @@ function showDailyRewardModal() {
     `<div style="color:var(--muted);font-size:0.95rem;margin-bottom:8px">Награда дня ${day}: <strong style="color:var(--gold)">${dailyRewardLabel(reward)}</strong></div>`
     + weekTableHtml();
 
-  const actions = $("#modalActions");
-  actions.innerHTML = "";
   const laterBtn = document.createElement("button");
   laterBtn.className = "btn btn-secondary";
   laterBtn.textContent = "Позже";
@@ -1993,6 +2014,7 @@ function showDailyRewardModal() {
     if (!res) { hideModal(); return; }
     saveState(state);
     updateBoosterUI();
+    updateDailySideBtn();
     sfxBuy();
     burstConfetti();
     $("#modalStars").innerHTML = `<span class="earned">✨</span>`;
@@ -2018,6 +2040,21 @@ function showDailyRewardModal() {
   modal.classList.remove("hidden");
 }
 
+// Боковая кнопка на главной: 🎁 — можно забрать, ✓ — сегодня уже получено
+function updateDailySideBtn() {
+  const btn = $("#dailySideBtn");
+  if (!btn) return;
+  const canClaim = canClaimDailyReward(state);
+  const day = nextDailyDay(state);
+  btn.classList.toggle("is-done", !canClaim);
+  btn.textContent = canClaim ? "🎁" : "✓";
+  btn.title = canClaim
+    ? `Ежедневный бонус: день ${day} из 7 — забери награду!`
+    : `Ежедневный бонус за сегодня уже получен (впереди день ${day} из 7)`;
+  btn.setAttribute("aria-label", btn.title);
+}
+$("#dailySideBtn").addEventListener("click", () => { ensureAudio(); showDailyRewardModal(true); });
+
 // ---------- Init ----------
 initSparkles();
 initHomePathSparkles();
@@ -2037,5 +2074,6 @@ for (const g of GARDENS) {
   }
 }
 if (claimedAny) { saveState(state); updateBoosterUI(); }
+updateDailySideBtn();
 showScreen("home");
 setTimeout(() => { if (!$("#modal") || $("#modal").classList.contains("hidden")) showDailyRewardModal(); }, 500);
