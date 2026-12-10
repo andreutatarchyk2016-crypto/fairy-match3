@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700;900&family=Cormorant+Garamond:wght@500;600;700&family=Gabriela&family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=50">
+  <link rel="stylesheet" href="./styles.css?v=51">
 </head>
 <body>
   <div id="app">
@@ -61,6 +61,7 @@
             <button class="menu-btn menu-btn-secondary" id="navForestBtn" type="button">Сказочный мир</button>
             <button class="menu-btn menu-btn-primary" id="navPlayBtn" type="button">В путь</button>
             <button class="menu-btn menu-btn-secondary" id="navAchievementsBtn" type="button">Достижения</button>
+            <button class="menu-btn menu-btn-secondary" id="navCardsBtn" type="button">Герои</button>
           </nav>
         </div>
 
@@ -114,6 +115,11 @@
               <div class="hud-level">Ур. <span id="gameLevelNum">1</span> · <span id="gameLevelTitle">Название</span></div>
               <div class="hud-goal" id="goalText">Цель</div>
               <div class="hud-progress"><div class="hud-progress-fill" id="goalProgressFill"></div></div>
+              <div class="boss-bar hidden" id="bossBar" aria-label="Здоровье Владыки Мглы">
+                <img class="boss-bar-avatar" src="./img/chars/mist-lord.png" alt="Владыка Мглы">
+                <div class="boss-bar-track"><div class="boss-bar-fill" id="bossBarFill"></div></div>
+                <span class="boss-bar-label" id="bossBarLabel">Туман</span>
+              </div>
             </div>
             <div class="hud-right">
               <button class="hud-btn hud-hint-btn" id="hintBtn" aria-label="Подсказка Сияйко" title="Подсказка Сияйко">🧚</button>
@@ -187,6 +193,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=50"></script>
+  <script type="module" src="./src/main.js?v=51"></script>
 </body>
 </html>

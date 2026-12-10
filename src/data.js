@@ -236,7 +236,7 @@ function pickShape(i) {
 export const LEVELS = STORY_BEATS.map((beat, idx) => {
   const i = idx; // 0-based
   const id = i + 1;
-  const goal = i < 6 ? [ // keep first 6 hand-tuned
+  let goal = i < 6 ? [ // keep first 6 hand-tuned
     { type: "score", target: 800 },
     { type: "collect", tile: 3, target: 18 },
     { type: "collect", tile: 1, target: 22 },
@@ -245,13 +245,17 @@ export const LEVELS = STORY_BEATS.map((beat, idx) => {
     { type: "score", target: 3500 },
   ][i] : makeGoal(i);
   const moves = i < 6 ? [20,22,24,24,26,32][i] : makeMoves(i);
+  // Битвы с Владыкой Мглы — каждый 7-й уровень
+  const boss = id % 7 === 0;
+  if (boss) goal = { type: "boss", target: Math.round(moves * 6.5) };
   const starThresholds = i < 6 ? [
     [800,1400,2000],[1000,1700,2400],[1200,2000,2800],[1400,2200,3200],[1600,2600,3600],[3500,4300,5000]
-  ][i] : makeStarThresholds(i, goal);
+  ][i] : makeStarThresholds(i, boss ? { type: "score", target: 700 + i * 70 } : goal);
   const gardenIndex = Math.floor(i / 14);
   const shape = pickShape(i);
   let vines = [];
-  if (goal.type === "vines") {
+  if (goal.type === "vines" || goal.type === "boss") {
+    // для босса «лоза» = серый туман Владыки, который нужно разогнать
     const mask = BOARD_SHAPES[shape] || BOARD_SHAPES.full;
     const cells = [];
     for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) if (mask[r][c]) cells.push({ r, c });
@@ -259,7 +263,9 @@ export const LEVELS = STORY_BEATS.map((beat, idx) => {
     let seed = id * 2654435761;
     const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
     for (let k = cells.length - 1; k > 0; k--) { const j = Math.floor(rnd() * (k + 1)); [cells[k], cells[j]] = [cells[j], cells[k]]; }
-    const maxVines = Math.max(6, Math.min(goal.target, Math.floor(cells.length * 0.28), 14));
+    const maxVines = goal.type === "boss"
+      ? Math.max(8, Math.min(16, Math.floor(cells.length * 0.3)))
+      : Math.max(6, Math.min(goal.target, Math.floor(cells.length * 0.28), 14));
     vines = cells.slice(0, maxVines);
     goal.target = maxVines;
   }
@@ -269,6 +275,7 @@ export const LEVELS = STORY_BEATS.map((beat, idx) => {
     story: beat[1],
     moves,
     goal,
+    boss,
     starThresholds,
     shape,
     vines,
@@ -284,6 +291,8 @@ export const DIALOGUE_CHARACTERS = {
   lumina: { name: "Люмина", img: "./img/npc.png", cls: "dlg-lumina" },
   mist:   { name: "Владыка Мглы", img: "./img/chars/mist-lord.png", cls: "dlg-mist" },
   siyaiko:{ name: "Сияйко", img: "./img/chars/siyaiko.png", cls: "dlg-siyaiko" },
+  keeper: { name: "Хранитель Берест", img: "./img/chars/forest-keeper.webp", cls: "dlg-keeper" },
+  nymph:  { name: "Нимфа Лумира", img: "./img/chars/moon-nymph.webp", cls: "dlg-nymph" },
 };
 
 // beforeLevel: диалог показывается перед открытием брифа этого уровня
@@ -337,4 +346,187 @@ export const STORY_DIALOGUES = [
       { who: "mist", text: "Хм-фу... Наслаждайся садом. Впереди тебя ждёт лесная мгла. Ха-ха!" },
     ],
   },
+
+  // ---------- Зачарованный Лес ----------
+  {
+    id: "forest-intro",
+    gardenId: "forest",
+    beforeLevel: 15,
+    lines: [
+      { who: "keeper", text: "Стой, путник. Духи леса спят, и даже ветры здесь шепчут шёпотом." },
+      { who: "lumina", text: "Мы идём от Сада Чудес, Хранитель. Туман Владыки дошёл и сюда." },
+      { who: "siyaiko", text: "Сад проснулся! Но тропа дальше темнеет — я вижу только первые деревья." },
+      { who: "mist", text: "Ха! Лес не любит чужаков. Пусть духи решат, достойны ли вы." },
+      { who: "keeper", text: "Тогда испытание будет справедливым: звёздные комбинации разбудят чащу. Вперёд." },
+    ],
+  },
+  {
+    id: "forest-mid1",
+    gardenId: "forest",
+    beforeLevel: 19,
+    lines: [
+      { who: "siyaiko", text: "Смотри, тропа светится! Духи просыпаются от наших комбинаций!" },
+      { who: "keeper", text: "Дуб-старожил открыл один глаз. Он не одобряет шум, но терпит." },
+      { who: "lumina", text: "Краски возвращаются — мох стал изумрудным, а ягоды — алыми!" },
+      { who: "mist", text: "Пусть зеленеет. В глубине леса цвета глохнут быстрее, чем дышат." },
+      { who: "keeper", text: "Не слушай его шёпот. Дальше — Пробуждённая поляна. Там решится всё." },
+    ],
+  },
+  {
+    id: "forest-mid2",
+    gardenId: "forest",
+    beforeLevel: 23,
+    lines: [
+      { who: "lumina", text: "Лес наполнился голосами... они поют о чём-то старом." },
+      { who: "keeper", text: "Они поют о первом рассвете. Его луч спрятан в корнях Древа Света." },
+      { who: "siyaiko", text: "А ещё они поют, что Владыка боится чистого света! Правда?" },
+      { who: "mist", text: "Боится? Ха-ха! Я сам когда-то был этим светом, глупый светлячок." },
+      { who: "lumina", text: "Ты был светом?.. Что случилось с тобой, Владыка?" },
+      { who: "mist", text: "Вопросы не спасают от тумана. Доберись — и услышишь." },
+    ],
+  },
+  {
+    id: "forest-finale",
+    gardenId: "forest",
+    beforeLevel: 27,
+    lines: [
+      { who: "keeper", text: "Чаща расступилась. Ты прошёл испытание леса, фея." },
+      { who: "lumina", text: "Спасибо, Хранитель. Мы идём к водам Лунного Озера." },
+      { who: "siyaiko", text: "Впереди луна отражается в воде — так красиво, что даже я молчу!" },
+      { who: "mist", text: "Озеро хранит моё прошлое... Нимфа не отдаст его просто так." },
+      { who: "keeper", text: "Берегись отражений, Люмина. В них легче потерять себя, чем в тумане." },
+    ],
+  },
+
+  // ---------- Лунное Озеро ----------
+  {
+    id: "lake-intro",
+    gardenId: "lake",
+    beforeLevel: 29,
+    lines: [
+      { who: "nymph", text: "Добро пожаловать к Лунному Озеру. Его воды помнят больше, чем мы хотим." },
+      { who: "lumina", text: "Мы вернули свет саду и лесу. Помоги нам очистить и твои воды." },
+      { who: "siyaiko", text: "Озеро такое тихое... даже моё свечение здесь отражается дважды!" },
+      { who: "mist", text: "Спрашивайте Лумиру, что она видит в отражении. Спросите!" },
+      { who: "nymph", text: "Я вижу звезду, которая упала в воду тысячу лет назад. Верни её — и путь откроется." },
+    ],
+  },
+  {
+    id: "lake-mid1",
+    gardenId: "lake",
+    beforeLevel: 33,
+    lines: [
+      { who: "siyaiko", text: "Лилии раскрылись! Под лепестками спят крошечные звёзды!" },
+      { who: "nymph", text: "Они проснулись от твоих комбинаций, светлячок. Озеро тебе благодарно." },
+      { who: "lumina", text: "Но вода всё ещё мутная у берегов. Что скрывает глубина?" },
+      { who: "nymph", text: "То, чего боится Владыка. Он бросил в озеро свои бутылки с красками." },
+      { who: "mist", text: "Бутылки? Какая клевета! Я лишь... отдавал озеру то, что ему принадлежало." },
+    ],
+  },
+  {
+    id: "lake-mid2",
+    gardenId: "lake",
+    beforeLevel: 37,
+    lines: [
+      { who: "nymph", text: "Лебеди запели впервые за века. Их песня ведёт к храму воды." },
+      { who: "lumina", text: "Я слышу: в песне говорится о сердце замка." },
+      { who: "siyaiko", text: "И о том, что туман собирает все краски в одно место!" },
+      { who: "mist", text: "Умные птицы. Да — я соберу всё в Небесном Замке, и там не будет ни одного цвета!" },
+      { who: "nymph", text: "Тогда беги к мостику, фея. Луна осветит тебе дорогу." },
+    ],
+  },
+  {
+    id: "lake-finale",
+    gardenId: "lake",
+    beforeLevel: 41,
+    lines: [
+      { who: "nymph", text: "Озеро сияет, как прежде. Ты вернула ему лунный свет." },
+      { who: "lumina", text: "Спасибо, Лумира. Небесный Замок уже виден сквозь облака." },
+      { who: "siyaiko", text: "Последняя локация! Там-то и живёт туман!" },
+      { who: "mist", text: "Восходи, фея. В замке тебя ждёт не просто туман — а моя настоящая форма." },
+      { who: "nymph", text: "Помни: даже в облаках есть звёзды. Удачи, Люмина." },
+    ],
+  },
+
+  // ---------- Небесный Замок ----------
+  {
+    id: "castle-intro",
+    gardenId: "castle",
+    beforeLevel: 43,
+    lines: [
+      { who: "siyaiko", text: "Замок парит в облаках! Отсюда видно всю долину... и она всё ещё серая." },
+      { who: "lumina", text: "Не всякая. Сад, лес и озеро снова сияют. Осталось сердце — замок." },
+      { who: "mist", text: "Добро пожаловать в мою крепость. Здесь каждый цвет — моё пленник." },
+      { who: "lumina", text: "Мы освободим их, Владыка. Наша тропа ведёт прямо к тебе!" },
+      { who: "mist", text: "Тогда поднимайся. Лестница из облаков не ждёт вечно." },
+    ],
+  },
+  {
+    id: "castle-mid1",
+    gardenId: "castle",
+    beforeLevel: 47,
+    lines: [
+      { who: "siyaiko", text: "Тут так высоко, что звёзды кажется можно коснуться!" },
+      { who: "lumina", text: "Бутылки с красками... их сотни. Все цвета долины здесь." },
+      { who: "mist", text: "Каждая бутылка — чья-то радость, чья-то мечта. Разбей — и вернёшь." },
+      { who: "siyaiko", text: "Он прав?.. Люмина, почему он звучит так грустно?" },
+      { who: "lumina", text: "Потому что цвет без памяти — просто свет. Дойдём до конца." },
+    ],
+  },
+  {
+    id: "castle-mid2",
+    gardenId: "castle",
+    beforeLevel: 51,
+    lines: [
+      { who: "mist", text: "Вы у самого трона тумана. Останется один шаг — и я всё заберу обратно." },
+      { who: "lumina", text: "Нет. Мы возвращаем долине то, что было украдено." },
+      { who: "siyaiko", text: "Даже если ты когда-то был светом!" },
+      { who: "mist", text: "...Сияйко знает? Кто рассказал тебе эту старую брехню?" },
+      { who: "lumina", text: "Озеро. Оно помнит. И мы помним!" },
+    ],
+  },
+  {
+    id: "castle-finale",
+    gardenId: "castle",
+    beforeLevel: 55,
+    lines: [
+      { who: "mist", text: "Последний рывок, фея. Докажи, что свет сильнее страха потерь." },
+      { who: "lumina", text: "Доказываю! Каждая комбинация — это память, которую ты не украл!" },
+      { who: "siyaiko", text: "Мы вернули сад, лес и озеро... и замок тоже проснётся!" },
+      { who: "mist", text: "Хм... Возьми свои краски. А я... посмотрю, как они сияют. Впервые за долгое время." },
+      { who: "lumina", text: "Долина снова цветная. Спасибо, что шёл со мной, друг мой." },
+    ],
+  },
+];
+
+// ---------- Достижения (награды бустерами) ----------
+function starsTotal(s) { return Object.values(s.starsEarned || {}).reduce((a, b) => a + b, 0); }
+function doneLevels(s) { return Object.values(s.starsEarned || {}).filter((v) => v > 0).length; }
+function perfectLevels(s) { return Object.values(s.starsEarned || {}).filter((v) => v >= 3).length; }
+export const BOSS_LEVEL_IDS = LEVELS.filter((l) => l.boss).map((l) => l.id);
+function bossesBeaten(s) { return BOSS_LEVEL_IDS.filter((id) => (s.starsEarned[id] || 0) > 0).length; }
+
+export const ACHIEVEMENTS = [
+  { id: "first",    icon: "🌱", title: "Первый шаг",          desc: "Пройди любой уровень",            reward: { hammer: 1 },                    prog: (s) => [Math.min(doneLevels(s), 1), 1] },
+  { id: "ten",      icon: "🌿", title: "Разведчик",           desc: "Пройди 10 уровней",               reward: { bomb: 1 },                      prog: (s) => [Math.min(doneLevels(s), 10), 10] },
+  { id: "half",     icon: "🏮", title: "Хранитель тропы",     desc: "Пройди 28 уровней",               reward: { shuffle: 2 },                   prog: (s) => [Math.min(doneLevels(s), 28), 28] },
+  { id: "all",      icon: "👑", title: "Сказочник долины",   desc: "Пройди все 56 уровней",           reward: { hammer: 2, bomb: 2, shuffle: 2 }, prog: (s) => [Math.min(doneLevels(s), LEVELS.length), LEVELS.length] },
+  { id: "stars30",  icon: "⭐", title: "Звёздный сбор",       desc: "Собери 30 звёзд",                 reward: { hammer: 2 },                    prog: (s) => [Math.min(starsTotal(s), 30), 30] },
+  { id: "stars90",  icon: "🌟", title: "Сияние долины",      desc: "Собери 90 звёзд",                 reward: { hammer: 1, bomb: 1, shuffle: 1 }, prog: (s) => [Math.min(starsTotal(s), 90), 90] },
+  { id: "perfect5", icon: "💎", title: "Идеально!",           desc: "Получи 3★ на 5 уровнях",          reward: { bomb: 2 },                      prog: (s) => [Math.min(perfectLevels(s), 5), 5] },
+  { id: "builder",  icon: "🏡", title: "Строитель",           desc: "Построй 10 построек",             reward: { shuffle: 1 },                   prog: (s) => [Math.min((s.upgradesBuilt || []).length, 10), 10] },
+  { id: "boss1",    icon: "⚔️", title: "Первая победа над мглой", desc: "Победи Владыку Мглы в бою",   reward: { hammer: 1, bomb: 1, shuffle: 1 }, prog: (s) => [Math.min(bossesBeaten(s), 1), 1] },
+  { id: "bosses",   icon: "💀", title: "Охотник на Владык",   desc: "Победи во всех битвах",           reward: { hammer: 2, bomb: 2, shuffle: 2 }, prog: (s) => [Math.min(bossesBeaten(s), BOSS_LEVEL_IDS.length), BOSS_LEVEL_IDS.length] },
+  { id: "daily7",   icon: "🎁", title: "Щедрый ежедневно",    desc: "Забери 7 ежедневных наград",      reward: { hammer: 1, bomb: 1, shuffle: 1 }, prog: (s) => [Math.min(s.dailyTotalClaims || 0, 7), 7] },
+  { id: "story",    icon: "📖", title: "Летописец",           desc: "Прочти все сюжетные диалоги",     reward: { bomb: 2 },                      prog: (s) => { const n = (s.storySeen || []).length; return [Math.min(n, STORY_DIALOGUES.length), STORY_DIALOGUES.length]; } },
+];
+
+// ---------- Карточки персонажей ----------
+export const CARDS = [
+  { id: "lumina",    name: "Люмина",            img: "./img/npc.png",                desc: "Фея света, хранительница красок долины. Верни вместе с ней цвета в мир!", unlock: () => true, hint: "Доступна с самого начала" },
+  { id: "siyaiko",   name: "Сияйко",            img: "./img/chars/siyaiko.png",       desc: "Светлячок-проводник. Подсказывает ходы и знает все тропы Сада.",            unlock: (s) => doneLevels(s) >= 1, hint: "Пройди 1 уровень" },
+  { id: "mist",      name: "Владыка Мглы",      img: "./img/chars/mist-lord.png",     desc: "Украл краски долины. Победи его в битве — и он откроет свою тайну.",       unlock: (s) => bossesBeaten(s) >= 1, hint: "Победи в первой битве (ур. 7)" },
+  { id: "keeper",    name: "Хранитель Берест",  img: "./img/chars/forest-keeper.webp", desc: "Дух древнего леса, хранитель забытых троп и пробуждённой чащи.",           unlock: (s) => (s.starsEarned[14] || 0) > 0, hint: "Открой Зачарованный Лес (ур. 15)" },
+  { id: "nymph",     name: "Нимфа Лумира",      img: "./img/chars/moon-nymph.webp",   desc: "Хранительница Лунного Озера. В её отражениях видно прошлое долины.",       unlock: (s) => (s.starsEarned[28] || 0) > 0, hint: "Открой Лунное Озеро (ур. 29)" },
+  { id: "chronicle", name: "Люмина в тумане",   img: "./img/chars/lumina-story.webp", desc: "Редкая карточка из сюжета: Люмина в первый день великого тумана.",         unlock: (s) => (s.storySeen || []).length >= STORY_DIALOGUES.length, hint: "Прочти все диалоги" },
 ];

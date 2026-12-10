@@ -1,11 +1,11 @@
-import { LEVELS, UPGRADES, GARDENS, TILE_TYPES, STORY_INTRO, STORY_DIALOGUES, DIALOGUE_CHARACTERS } from "./data.js?v=50";
+import { LEVELS, UPGRADES, GARDENS, TILE_TYPES, STORY_INTRO, STORY_DIALOGUES, DIALOGUE_CHARACTERS, ACHIEVEMENTS, CARDS } from "./data.js?v=51";
 import {
   loadState, saveState, totalStarsEarned, starBank, starsSpent,
   isLevelUnlocked, recordLevelResult, buildUpgrade,
   getBoosterCount, spendBooster, addBoosters,
   canClaimDailyReward, claimDailyReward, nextDailyDay, DAILY_REWARDS, isLocationRewardClaimed, claimLocationReward
-} from "./state.js?v=50";
-import { GameEngine, SIZE } from "./engine.js?v=50";
+} from "./state.js?v=51";
+import { GameEngine, SIZE } from "./engine.js?v=51";
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -193,29 +193,101 @@ function nextPlayableLevel() {
   return LEVELS[LEVELS.length - 1].id;
 }
 
+function achievementRowHtml(a) {
+  const [cur, tgt] = a.prog(state);
+  const done = cur >= tgt;
+  const claimed = state.achievementsClaimed.includes(a.id);
+  const pct = tgt > 0 ? Math.round(Math.min(1, cur / tgt) * 100) : 0;
+  const rewardTxt = dailyRewardLabel(a.reward);
+  return `
+    <div class="ach-row${done ? " is-done" : ""}${claimed ? " is-claimed" : ""}">
+      <div class="ach-icon">${a.icon}</div>
+      <div class="ach-body">
+        <div class="ach-title">${a.title}${claimed ? ' <span class="ach-check">✓</span>' : ""}</div>
+        <div class="ach-desc">${a.desc}</div>
+        <div class="ach-bar"><div class="ach-bar-fill" style="width:${pct}%"></div></div>
+        <div class="ach-prog">${Math.min(cur, tgt)}/${tgt} · награда: <strong>${rewardTxt}</strong></div>
+      </div>
+      ${done && !claimed ? `<button class="btn btn-primary ach-claim" data-ach="${a.id}" type="button">Забрать</button>` : ""}
+    </div>`;
+}
+
+function renderAchievementsModal() {
+  const rows = ACHIEVEMENTS.map(achievementRowHtml).join("");
+  const claimedCount = state.achievementsClaimed.length;
+  $("#modalReward").innerHTML = `
+    <div class="ach-summary">★ ${totalStarsEarned(state)} звёзд · 🌿 ${LEVELS.filter((l) => (state.starsEarned[l.id] || 0) > 0).length}/${LEVELS.length} уровней · получено наград: ${claimedCount}/${ACHIEVEMENTS.length}</div>
+    <div class="ach-list">${rows}</div>`;
+}
+
 function showAchievementsModal() {
   ensureAudio();
-  const totalStars = totalStarsEarned(state);
-  const completed = LEVELS.filter((l) => (state.starsEarned[l.id] || 0) > 0).length;
-  const perfect = LEVELS.filter((l) => (state.starsEarned[l.id] || 0) === 3).length;
-  const built = state.upgradesBuilt.length;
   $("#confetti").innerHTML = "";
   $("#modalStars").innerHTML = "🏆";
   clearModalArt();
   $("#modalTitle").textContent = "Достижения";
-  $("#modalText").textContent = "Твои волшебные успехи в Сказочном Саду.";
-  $("#modalReward").innerHTML = `
-    <div style="display:grid;gap:10px;text-align:left;color:var(--text);font-size:.98rem">
-      <div>★ Звёзд собрано: <strong style="color:var(--gold)">${totalStars}</strong></div>
-      <div>🌿 Уровней пройдено: <strong>${completed}/${LEVELS.length}</strong></div>
-      <div>✨ Идеальных уровней: <strong>${perfect}</strong></div>
-      <div>🏡 Построек в мире: <strong>${built}/${UPGRADES.length}</strong></div>
-    </div>`;
+  $("#modalText").textContent = "Выполняй задания и забирай награды бустерами!";
+  renderAchievementsModal();
+  $("#modalReward").querySelectorAll(".ach-claim").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.ach;
+      const ach = ACHIEVEMENTS.find((x) => x.id === id);
+      if (!ach || state.achievementsClaimed.includes(id)) return;
+      const [cur, tgt] = ach.prog(state);
+      if (cur < tgt) return;
+      state.achievementsClaimed.push(id);
+      addBoosters(state, ach.reward);
+      saveState(state);
+      renderTopbar();
+      renderAchievementsModal();
+      updateBoosterUI();
+      burstConfetti();
+      sfxWin();
+    });
+  });
   const actions = $("#modalActions");
   actions.innerHTML = "";
   const closeBtn = document.createElement("button");
   closeBtn.className = "btn btn-primary";
   closeBtn.textContent = "Круто!";
+  closeBtn.addEventListener("click", hideModal);
+  actions.appendChild(closeBtn);
+  cancelModalHide();
+  $("#modal").classList.remove("hidden");
+}
+
+function renderCardsModal() {
+  const cards = CARDS.map((card) => {
+    const unlocked = !!card.unlock(state);
+    return `
+      <div class="char-card${unlocked ? " is-open" : " is-locked"}">
+        <div class="char-card-art">
+          <img src="${card.img}" alt="${card.name}" loading="lazy">
+          ${unlocked ? "" : '<span class="char-card-lock">🔒</span>'}
+        </div>
+        <div class="char-card-name">${unlocked ? card.name : "???"}</div>
+        <div class="char-card-desc">${unlocked ? card.desc : card.hint}</div>
+      </div>`;
+  }).join("");
+  const openCount = CARDS.filter((c) => c.unlock(state)).length;
+  $("#modalReward").innerHTML = `
+    <div class="ach-summary">Открыто карточек: ${openCount}/${CARDS.length}</div>
+    <div class="cards-grid">${cards}</div>`;
+}
+
+function showCardsModal() {
+  ensureAudio();
+  $("#confetti").innerHTML = "";
+  $("#modalStars").innerHTML = "🃏";
+  clearModalArt();
+  $("#modalTitle").textContent = "Герои";
+  $("#modalText").textContent = "Коллекция героев Сказочной долины. Проходи уровни — открывай новых!";
+  renderCardsModal();
+  const actions = $("#modalActions");
+  actions.innerHTML = "";
+  const closeBtn = document.createElement("button");
+  closeBtn.className = "btn btn-primary";
+  closeBtn.textContent = "Закрыть";
   closeBtn.addEventListener("click", hideModal);
   actions.appendChild(closeBtn);
   cancelModalHide();
@@ -243,6 +315,7 @@ $("#heroineImg")?.addEventListener("click", () => {
 $("#navPlayBtn")?.addEventListener("click", () => { ensureAudio(); gardenPickedByUser = false; renderMap(); showScreen("path"); scheduleIntroDialogue(); });
 $("#navForestBtn")?.addEventListener("click", () => { ensureAudio(); renderMap(); showScreen("world"); });
 $("#navAchievementsBtn")?.addEventListener("click", () => { ensureAudio(); showAchievementsModal(); });
+$("#navCardsBtn")?.addEventListener("click", () => { ensureAudio(); showCardsModal(); });
 $("#navStoryBtn")?.addEventListener("click", () => { ensureAudio(); showStoryModal(0); });
 
 // ---------- Visual FX ----------
@@ -1347,6 +1420,19 @@ function updateHUD() {
   const pct = Math.min(100, (goal.current / goal.target) * 100);
   $("#goalProgressFill").style.width = pct + "%";
 
+  // полоса босса: туман Владыки Мглы (осталось рассеять)
+  const bossBar = $("#bossBar");
+  if (bossBar) {
+    const isBoss = !!engine.level.boss;
+    bossBar.classList.toggle("hidden", !isBoss);
+    if (isBoss) {
+      const remaining = Math.max(0, goal.target - goal.current);
+      $("#bossBarFill").style.width = (100 - pct) + "%";
+      $("#bossBarLabel").textContent = goal.done ? "Туман рассеян!" : `Туман: ${remaining}`;
+      bossBar.classList.toggle("is-done", goal.done);
+    }
+  }
+
   const stars = snap.stars;
   $$("#starsRow .star-slot").forEach((el, i) => {
     const wasEarned = el.classList.contains("earned");
@@ -1406,6 +1492,11 @@ function updateBoosterHighlight() {
   } else if (old) old.remove();
 }
 
+const VINE_OVERLAY_HTML = `<span class="vine-overlay" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none"><path d="M12 52C18 42 20 34 28 28C36 22 44 20 52 12" stroke="#5fbe4a" stroke-width="5" stroke-linecap="round"/><path d="M20 52C24 44 30 38 36 34C42 30 48 24 52 20" stroke="#7ed957" stroke-width="4" stroke-linecap="round"/><path d="M16 44C22 44 24 40 28 36" stroke="#4ca83a" stroke-width="4" stroke-linecap="round"/><path d="M36 28C40 24 44 22 50 22" stroke="#4ca83a" stroke-width="4" stroke-linecap="round"/><ellipse cx="18" cy="46" rx="5" ry="3.2" fill="#7ed957" transform="rotate(-30 18 46)"/><ellipse cx="30" cy="34" rx="5" ry="3.2" fill="#8fe06a" transform="rotate(-35 30 34)"/><ellipse cx="42" cy="24" rx="5" ry="3.2" fill="#7ed957" transform="rotate(-35 42 24)"/></svg></span>`;
+
+// серый туман Владыки Мглы (для уровней-боссов)
+const FOG_OVERLAY_HTML = `<span class="vine-overlay fog-overlay" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none"><path d="M8 26C14 20 24 18 32 22C40 16 54 18 58 26C60 34 52 40 42 38C34 44 18 44 12 38C6 34 4 30 8 26Z" fill="#8b8f99" fill-opacity="0.85"/><path d="M10 44C18 40 30 42 36 46C44 42 56 44 58 50C54 56 40 56 32 52C22 58 12 54 10 44Z" fill="#a7abb5" fill-opacity="0.8"/><circle cx="24" cy="30" r="6" fill="#b9bcc6" fill-opacity="0.7"/><circle cx="44" cy="32" r="5" fill="#c7cad2" fill-opacity="0.6"/></svg></span>`;
+
 function renderBoard(board, markedMatrix = [], spawn = false) {
   const boardEl = $("#board");
   boardEl.innerHTML = "";
@@ -1450,6 +1541,11 @@ function renderBoard(board, markedMatrix = [], spawn = false) {
         tile.dataset.type = "";
         tile.innerHTML = "";
         tile.disabled = true;
+      } else if (t === -3 || t === -4) {
+        // супер-комбо: ⚡ из 4 в ряд, 🌈 из 5+
+        tile.classList.add("tile-special", t === -3 ? "is-lightning" : "is-rainbow");
+        tile.dataset.type = "";
+        tile.innerHTML = `<span class="gem">${t === -3 ? "⚡" : "🌈"}</span>`;
       } else if (t < 0) {
         tile.classList.add("empty");
         tile.dataset.type = "";
@@ -1457,9 +1553,10 @@ function renderBoard(board, markedMatrix = [], spawn = false) {
       } else {
         tile.dataset.type = String(t);
         const gem = TILE_TYPES[t]?.gem || "";
-        const vined = engine?.vines?.has(r + "," + c);
-        if (vined) tile.classList.add("vined");
-        tile.innerHTML = `<span class="gem">${gem}</span>${vined ? `<span class="vine-overlay" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none"><path d="M12 52C18 42 20 34 28 28C36 22 44 20 52 12" stroke="#5fbe4a" stroke-width="5" stroke-linecap="round"/><path d="M20 52C24 44 30 38 36 34C42 30 48 24 52 20" stroke="#7ed957" stroke-width="4" stroke-linecap="round"/><path d="M16 44C22 44 24 40 28 36" stroke="#4ca83a" stroke-width="4" stroke-linecap="round"/><path d="M36 28C40 24 44 22 50 22" stroke="#4ca83a" stroke-width="4" stroke-linecap="round"/><ellipse cx="18" cy="46" rx="5" ry="3.2" fill="#7ed957" transform="rotate(-30 18 46)"/><ellipse cx="30" cy="34" rx="5" ry="3.2" fill="#8fe06a" transform="rotate(-35 30 34)"/><ellipse cx="42" cy="24" rx="5" ry="3.2" fill="#7ed957" transform="rotate(-35 42 24)"/></svg></span>` : ""}`;
+        const covered = engine?.vines?.has(r + "," + c);
+        const fog = covered && engine?.level?.boss;
+        if (covered) tile.classList.add(fog ? "fogged" : "vined");
+        tile.innerHTML = `<span class="gem">${gem}</span>${covered ? (fog ? FOG_OVERLAY_HTML : VINE_OVERLAY_HTML) : ""}`;
       }
       tile.addEventListener("click", onTileClick);
       boardEl.appendChild(tile);
@@ -1541,7 +1638,7 @@ function setupSwipe() {
   boardEl.addEventListener("pointerdown", (e) => {
     if (!engine || engine.busy || engine.over || autoPlaying) return;
     const tile = e.target.closest(".tile");
-    if (!tile || tile.classList.contains("empty") || tile.classList.contains("vined")) return;
+    if (!tile || tile.classList.contains("empty") || tile.classList.contains("vined") || tile.classList.contains("fogged")) return;
     drag = {
       startX: e.clientX, startY: e.clientY,
       r: Number(tile.dataset.r), c: Number(tile.dataset.c),
@@ -1782,6 +1879,8 @@ function showLevelBrief(levelId) {
     ? `Набрать ${level.goal.target} очков`
     : level.goal.type === "vines"
     ? `Освободить фишки от лозы: ${level.goal.target}`
+    : level.goal.type === "boss"
+    ? `Разогнать туман Владыки: ${level.goal.target}`
     : `Собрать ${TILE_TYPES[level.goal.tile].gem} ${TILE_TYPES[level.goal.tile].name}: ${level.goal.target}`;
   const [s1, s2, s3] = level.starThresholds;
   $("#confetti").innerHTML = "";
@@ -1789,10 +1888,11 @@ function showLevelBrief(levelId) {
   const briefGarden = GARDENS.find((g) => g.id === level.gardenId);
   if (briefGarden?.guardian) setModalArt(briefGarden.guardian.img, { alt: briefGarden.guardian.name, cutout: briefGarden.guardian.cutout, big: briefGarden.guardian.size === "lg" });
   else clearModalArt();
-  $("#modalTitle").textContent = `Уровень ${level.id}: ${level.title}`;
+  $("#modalTitle").textContent = `${level.boss ? "⚔️ Битва · " : ""}Уровень ${level.id}: ${level.title}`;
   $("#modalText").textContent = level.story;
   const vineNote = level.goal.type === "vines" ? `<div style="margin-top:8px;color:#b8f0a2">🌿 Составляй комбинации рядом с лозой, чтобы освободить фишки.</div>` : "";
-  $("#modalReward").innerHTML = `<div style="color:var(--text);font-size:0.98rem;line-height:1.6"><strong style="color:var(--gold)">Цель:</strong> ${goal}<br><span style="color:var(--muted)">Ходов: ${level.moves} · Выполните цель и набирайте очки для звёзд</span><div style="margin-top:8px;color:var(--muted)"><strong style="color:var(--gold)">Звёзды за очки:</strong> ★ ${s1} · ★★ ${s2} · ★★★ ${s3}</div>${vineNote}</div>`;
+  const bossNote = level.goal.type === "boss" ? `<div style="margin-top:8px;color:#c9cdd8">🌫️ Владыка Мглы покрыл фишки серым туманом. Составляй комбинации рядом с туманом — и он рассеется!</div>` : "";
+  $("#modalReward").innerHTML = `<div style="color:var(--text);font-size:0.98rem;line-height:1.6"><strong style="color:var(--gold)">Цель:</strong> ${goal}<br><span style="color:var(--muted)">Ходов: ${level.moves} · Выполните цель и набирайте очки для звёзд</span><div style="margin-top:8px;color:var(--muted)"><strong style="color:var(--gold)">Звёзды за очки:</strong> ★ ${s1} · ★★ ${s2} · ★★★ ${s3}</div><div style="margin-top:6px;color:var(--muted)">⚡ 4 в ряд → молния · 5+ → радуга (свапни с соседней фишкой)</div>${vineNote}${bossNote}</div>`;
   const actions = $("#modalActions");
   actions.innerHTML = "";
   const backBtn = document.createElement("button");

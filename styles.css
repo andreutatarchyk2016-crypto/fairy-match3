@@ -784,10 +784,10 @@ body:has(#screen-home.active) #app { padding: 0; max-width: none; }
 @media (max-width: 560px) {
   .home-stage { justify-content: flex-start; gap: 20px; padding-top: 40px; }
   .home-title-wrap { margin-top: 0; }
-  .menu-buttons { margin-top: auto; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 8px; width: 100%; padding-left: 8px; padding-right: 8px; }
-  .menu-btn { width: auto; flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; }
-  .menu-btn-secondary { flex: 1 1 0; padding: 14px 4px; font-size: clamp(0.72rem, 3.3vw, 0.95rem); letter-spacing: 0; border-radius: 16px; }
-  .menu-btn-primary { flex: 1.2 1 0; padding: 16px 6px; font-size: clamp(0.9rem, 4vw, 1.15rem); letter-spacing: 0; transform: translateY(-6px); }
+  .menu-buttons { margin-top: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; padding-left: 8px; padding-right: 8px; }
+  .menu-btn { width: auto; flex: 1 1 30%; min-width: 0; white-space: nowrap; overflow: hidden; }
+  .menu-btn-secondary { flex: 1 1 30%; padding: 14px 4px; font-size: clamp(0.72rem, 3.3vw, 0.95rem); letter-spacing: 0; border-radius: 16px; }
+  .menu-btn-primary { flex: 1 1 45%; padding: 16px 6px; font-size: clamp(0.9rem, 4vw, 1.15rem); letter-spacing: 0; transform: translateY(-6px); }
   .menu-btn-primary:hover { transform: translateY(-8px) scale(1.03); }
   .heroine-layer { width: min(52vw, 240px); left: -8px; bottom: 150px; z-index: 4; }
   .heroine-speech { left: 60%; top: 10%; max-width: 150px; font-size: 0.78rem; padding: 8px 10px; }
@@ -1399,4 +1399,113 @@ body:has(#screen-game.active) .main-nav { opacity: 0; pointer-events: none; tran
 @media (max-width: 520px) {
   .daily-side-btn { width: 46px; height: 46px; font-size: 1.3rem; right: 8px; top: 34%; }
   .daily-side-btn.is-done { font-size: 1.15rem; }
+}
+
+/* ===== v51: супер-комбо, битвы с боссом, достижения с наградами, карточки героев ===== */
+
+/* --- Спец-фишки: ⚡ из 4 в ряд, 🌈 из 5+ --- */
+.tile.tile-special { position: relative; }
+.tile.tile-special .gem { font-size: clamp(1.3rem, 4.5vw, 2rem); filter: drop-shadow(0 0 6px rgba(255,255,255,0.8)); }
+.tile.is-lightning {
+  background: radial-gradient(circle at 35% 30%, #fff6c9 0%, #ffe27a 35%, #ffb830 70%, #ff8c1a 100%);
+  box-shadow: 0 0 14px rgba(255, 210, 80, 0.9), inset 0 0 8px rgba(255, 255, 255, 0.7);
+  animation: specialPulse 1.3s ease-in-out infinite;
+}
+.tile.is-rainbow {
+  background: linear-gradient(135deg, #ff7eb8, #ffd84a, #7ee8c7, #7cc4ff, #b59cff, #ff7eb8);
+  background-size: 300% 300%;
+  box-shadow: 0 0 16px rgba(180, 140, 255, 0.9), inset 0 0 8px rgba(255, 255, 255, 0.65);
+  animation: rainbowFlow 2.2s ease infinite, specialPulse 1.6s ease-in-out infinite;
+}
+@keyframes specialPulse {
+  0%, 100% { transform: scale(1); filter: brightness(1); }
+  50% { transform: scale(1.07); filter: brightness(1.2); }
+}
+@keyframes rainbowFlow {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+/* --- Серый туман Владыки (уровни-боссы) --- */
+.tile.fogged { cursor: not-allowed; filter: saturate(0.2) brightness(0.66); }
+.tile.fogged:hover { transform: none; filter: saturate(0.2) brightness(0.72); }
+.tile.fogged .gem { filter: drop-shadow(0 2px 3px rgba(0,0,0,0.3)); }
+.fog-overlay svg { width: 112%; height: 112%; filter: drop-shadow(0 2px 4px rgba(30, 30, 40, 0.5)); }
+.tile.fogged.booster-target, .tile.fogged.booster-blast { cursor: pointer; filter: saturate(0.5) brightness(0.95); }
+
+/* --- Полоса босса в HUD --- */
+.boss-bar { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 4px; }
+.boss-bar.hidden { display: none; }
+.boss-bar-avatar {
+  height: 36px; width: auto; object-fit: contain;
+  filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5));
+  animation: bossBreath 2.4s ease-in-out infinite;
+}
+@keyframes bossBreath { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-2px) scale(1.05); } }
+.boss-bar-track {
+  flex: 1; height: 13px; border-radius: 999px; overflow: hidden;
+  background: rgba(0, 0, 0, 0.45); border: 1px solid rgba(255, 255, 255, 0.18);
+}
+.boss-bar-fill {
+  height: 100%; width: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, #6f7480, #a7abb5, #c9cdd8);
+  transition: width 0.45s ease;
+}
+.boss-bar.is-done .boss-bar-fill { background: linear-gradient(90deg, #7ee8c7, #ffe27a); }
+.boss-bar-label { font-size: 0.72rem; color: #c9cdd8; white-space: nowrap; letter-spacing: 0.5px; }
+.boss-bar.is-done .boss-bar-label { color: #7ee8c7; }
+
+/* --- Достижения: список с прогрессом и наградами --- */
+.ach-summary { color: var(--muted); font-size: 0.88rem; margin-bottom: 10px; text-align: center; }
+.ach-list { display: grid; gap: 10px; max-height: 46vh; overflow-y: auto; padding-right: 4px; }
+.ach-row {
+  display: flex; gap: 10px; align-items: center; text-align: left;
+  background: rgba(20, 12, 40, 0.55); border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px; padding: 10px 12px;
+}
+.ach-row.is-done { border-color: rgba(255, 214, 90, 0.55); box-shadow: 0 0 10px rgba(255, 210, 80, 0.15); }
+.ach-row.is-claimed { opacity: 0.72; }
+.ach-icon { font-size: 1.7rem; flex-shrink: 0; }
+.ach-body { flex: 1; min-width: 0; }
+.ach-title { font-weight: 700; color: var(--text); font-size: 0.97rem; }
+.ach-check { color: #7ee8c7; }
+.ach-desc { color: var(--muted); font-size: 0.8rem; margin-top: 2px; line-height: 1.35; }
+.ach-bar { height: 8px; border-radius: 999px; background: rgba(0, 0, 0, 0.35); margin-top: 6px; overflow: hidden; }
+.ach-bar-fill { height: 100%; background: linear-gradient(90deg, #ffe27a, #ff9f2e); border-radius: 999px; transition: width 0.5s ease; }
+.ach-prog { font-size: 0.75rem; color: var(--muted); margin-top: 4px; }
+.ach-prog strong { color: var(--gold); }
+.ach-claim { flex-shrink: 0; padding: 10px 14px; font-size: 0.9rem; animation: specialPulse 1.6s ease-in-out infinite; }
+
+/* --- Карточки героев --- */
+.cards-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 12px; max-height: 48vh; overflow-y: auto; padding-right: 4px;
+}
+.char-card {
+  background: rgba(20, 12, 40, 0.55); border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px; padding: 10px; text-align: center;
+  transition: transform 0.22s ease, box-shadow 0.22s ease;
+}
+.char-card.is-open:hover { transform: translateY(-4px); box-shadow: 0 8px 18px rgba(0, 0, 0, 0.35); }
+.char-card-art { position: relative; height: 120px; display: grid; place-items: center; margin-bottom: 6px; }
+.char-card-art img { max-height: 100%; max-width: 100%; object-fit: contain; }
+.char-card.is-locked .char-card-art img { filter: grayscale(1) brightness(0.35) blur(3px); }
+.char-card-lock { position: absolute; inset: 0; display: grid; place-items: center; font-size: 2.1rem; }
+.char-card-name { font-weight: 700; color: var(--text); font-size: 0.95rem; font-family: "Cinzel Decorative", "Cinzel", serif; }
+.char-card.is-locked .char-card-name { color: var(--muted); letter-spacing: 2px; }
+.char-card-desc { color: var(--muted); font-size: 0.78rem; margin-top: 4px; line-height: 1.4; }
+
+/* --- Диалоги новых локаций --- */
+.dialogue-char.dlg-keeper { max-height: min(50vh, 420px); }
+.dialogue-char.dlg-nymph { max-height: min(50vh, 420px); }
+.dialogue-name.dlg-keeper { color: #b7f0a8; }
+.dialogue-name.dlg-nymph { color: #a8d8ff; }
+
+@media (max-width: 560px) {
+  .boss-bar-avatar { height: 28px; }
+  .boss-bar-label { font-size: 0.66rem; }
+  .ach-list { max-height: 42vh; }
+  .cards-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+  .char-card-art { height: 96px; }
 }

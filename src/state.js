@@ -11,6 +11,8 @@ function defaultState() {
     locationRewardsClaimed: [], // garden ids
     storySeen: [],              // dialogue ids already shown
     dailyWeekClaimed: [],       // day numbers (1..7) claimed this week
+    achievementsClaimed: [],    // achievement ids with claimed rewards
+    dailyTotalClaims: 0,        // total daily rewards ever claimed
   };
 }
 
@@ -25,6 +27,8 @@ function normalizeState(s) {
     locationRewardsClaimed: Array.isArray(s.locationRewardsClaimed) ? s.locationRewardsClaimed : [],
     storySeen: Array.isArray(s.storySeen) ? s.storySeen : [],
     dailyWeekClaimed: Array.isArray(s.dailyWeekClaimed) ? s.dailyWeekClaimed.filter((n) => n >= 1 && n <= 7) : [],
+    achievementsClaimed: Array.isArray(s.achievementsClaimed) ? s.achievementsClaimed : [],
+    dailyTotalClaims: Math.max(0, Number(s.dailyTotalClaims || 0)),
     dailyRewardLastClaim: typeof s.dailyRewardLastClaim === "string" ? s.dailyRewardLastClaim : null,
   };
 }
@@ -141,6 +145,7 @@ export function claimDailyReward(state, now = new Date()) {
   addBoosters(state, reward);
   state.dailyRewardLastClaim = todayKey(now);
   state.dailyWeekClaimed = [...(state.dailyWeekClaimed || []), day];
+  state.dailyTotalClaims = Math.max(0, Number(state.dailyTotalClaims || 0)) + 1;
   return { day, reward };
 }
 

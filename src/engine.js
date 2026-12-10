@@ -1,4 +1,4 @@
-import { TILE_TYPES, BOARD_SHAPES } from "./data.js?v=50";
+import { TILE_TYPES, BOARD_SHAPES } from "./data.js?v=51";
 
 const SIZE = 8;
 const TYPES = TILE_TYPES.length;
@@ -43,6 +43,7 @@ function isVined(vines, r, c) {
 
 function findMatches(board, vines) {
   const marked = Array.from({ length: SIZE }, () => Array(SIZE).fill(false));
+  const runs = [];
   let any = false;
 
   // horizontal runs
@@ -55,6 +56,7 @@ function findMatches(board, vines) {
       while (end < SIZE && board[r][end] === t && !isVined(vines, r, end)) end++;
       if (end - c >= 3) {
         for (let k = c; k < end; k++) marked[r][k] = true;
+        runs.push({ dir: "h", len: end - c, cells: Array.from({ length: end - c }, (_, i) => ({ r, c: c + i })) });
         any = true;
       }
       c = end;
@@ -70,13 +72,32 @@ function findMatches(board, vines) {
       while (end < SIZE && board[end][c] === t && !isVined(vines, end, c)) end++;
       if (end - r >= 3) {
         for (let k = r; k < end; k++) marked[k][c] = true;
+        runs.push({ dir: "v", len: end - r, cells: Array.from({ length: end - r }, (_, i) => ({ r: r + i, c })) });
         any = true;
       }
       r = end;
     }
   }
 
-  return { marked, any };
+  return { marked, any, runs };
+}
+
+// Супер-комбо: из ряда из 4 рождается ⚡ молния, из 5+ — 🌈 радуга.
+// Спец-фишка не совпадает по типу: её активирует свап с соседней фишкой.
+function pickSpecialSpawn(runs, marked) {
+  const big = runs.filter((rn) => rn.len >= 4);
+  if (!big.length) return null;
+  big.sort((a, b) => b.len - a.len);
+  const top = big[0];
+  const kind = top.len >= 5 ? -4 : -3; // -4 rainbow, -3 lightning
+  // предпочитаем пересечение двух рядов (форма L/T)
+  for (const cell of top.cells) {
+    const crosses = runs.some((rn) => rn !== top && rn.cells.some((cc) => cc.r === cell.r && cc.c === cell.c));
+    if (crosses && marked[cell.r][cell.c]) return { r: cell.r, c: cell.c, kind };
+  }
+  const mid = top.cells[Math.floor(top.cells.length / 2)];
+  if (!marked[mid.r][mid.c]) return null;
+  return { r: mid.r, c: mid.c, kind };
 }
 
 function countMarked(marked) {
@@ -146,7 +167,8 @@ export class GameEngine {
     if (this.busy || this.over) return false;
     if (!this.inBounds(a.r, a.c) || !this.inBounds(b.r, b.c)) return false;
     if (!this.isAdjacent(a, b)) return false;
-    if (this.board[a.r][a.c] < 0 || this.board[b.r][b.c] < 0) return false;
+    const isSpec = (v) => v === -3 || v === -4;
+    if ((this.board[a.r][a.c] < 0 && !isSpec(this.board[a.r][a.c])) || (this.board[b.r][b.c] < 0 && !isSpec(this.board[b.r][b.c]))) return false;
     if (this.vines?.has(a.r + "," + a.c) || this.vines?.has(b.r + "," + b.c)) return false;
     return true;
   }
@@ -154,8 +176,23 @@ export class GameEngine {
   async trySwap(a, b) {
     if (!this.canSwap(a, b)) return { swapped: false };
     this.busy = true;
+    const ta = this.board[a.r][a.c];
+    const tb = this.board[b.r][b.c];
+    const specA = ta === -3 || ta === -4;
+    const specB = tb === -3 || tb === -4;
     this.swapCells(a, b);
     await this.cb.onSwap?.(a, b, cloneBoard(this.board));
+
+    if (specA || specB) {
+      this.movesLeft -= 1;
+      this.combo = 0;
+      this.cb.onMove?.(this.snapshot());
+      await this.activateSpecials(a, b, ta, tb);
+      this.checkEnd();
+      this.busy = false;
+      this.cb.onState?.(this.snapshot());
+      return { swapped: true };
+    }
 
     const { any } = findMatches(this.board, this.vines);
     if (!any) {
@@ -202,36 +239,92 @@ export class GameEngine {
     return cleared;
   }
 
+  async clearMarkedOnce(marked, combo, extraGain = 0) {
+    const cleared = countMarked(marked);
+    const types = collectMarkedTypes(this.board, marked);
+    for (const [t, n] of Object.entries(types)) {
+      const k = Number(t);
+      this.collected[k] = (this.collected[k] || 0) + n;
+    }
+    let gain = cleared * 10 * combo + Math.max(0, cleared - 3) * 15 + extraGain;
+    const vinesCleared = this.clearVinesByMarked(marked);
+    if (vinesCleared > 0) gain += vinesCleared * 30;
+    this.score += gain;
+    this.cb.onMatch?.({ marked: marked.map(r => r.slice()), cleared, combo, gain, collected: { ...this.collected }, score: this.score, vinesCleared });
+
+    await delay(260);
+
+    // clear
+    for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) if (marked[r][c]) this.board[r][c] = -1;
+    this.cb.onClear?.(cloneBoard(this.board));
+
+    await delay(120);
+
+    // gravity + refill
+    const movements = this.applyGravityAndRefill();
+    this.cb.onRefill?.(cloneBoard(this.board), movements);
+    await delay(280);
+  }
+
   async resolveCascades() {
     while (true) {
-      const { marked, any } = findMatches(this.board, this.vines);
+      const { marked, any, runs } = findMatches(this.board, this.vines);
       if (!any) break;
       this.combo += 1;
-      const cleared = countMarked(marked);
-      const types = collectMarkedTypes(this.board, marked);
-      for (const [t, n] of Object.entries(types)) {
-        const k = Number(t);
-        this.collected[k] = (this.collected[k] || 0) + n;
+      // рожаем спец-фишку из длинного ряда (до очистки, чтобы она упала вместе с фишками)
+      const spawn = pickSpecialSpawn(runs, marked);
+      if (spawn) {
+        marked[spawn.r][spawn.c] = false;
+        this.board[spawn.r][spawn.c] = spawn.kind;
       }
-      let gain = cleared * 10 * this.combo + Math.max(0, cleared - 3) * 15;
-      const vinesCleared = this.clearVinesByMarked(marked);
-      if (vinesCleared > 0) gain += vinesCleared * 30;
-      this.score += gain;
-      this.cb.onMatch?.({ marked: marked.map(r => r.slice()), cleared, combo: this.combo, gain, collected: { ...this.collected }, score: this.score, vinesCleared });
-
-      await delay(260);
-
-      // clear
-      for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) if (marked[r][c]) this.board[r][c] = -1;
-      this.cb.onClear?.(cloneBoard(this.board));
-
-      await delay(120);
-
-      // gravity + refill
-      const movements = this.applyGravityAndRefill();
-      this.cb.onRefill?.(cloneBoard(this.board), movements);
-      await delay(280);
+      await this.clearMarkedOnce(marked, this.combo);
     }
+  }
+
+  // Активация спец-фишек при свапе: 🌈 радуга собирает все фишки выбранного
+  // типа, ⚡ молния выбивает строку и столбец.
+  async activateSpecials(a, b, ta, tb) {
+    const marked = Array.from({ length: SIZE }, () => Array(SIZE).fill(false));
+    const mark = (r, c) => {
+      if (!this.inBounds(r, c)) return;
+      const v = this.board[r][c];
+      if (v === -1 || v === -2) return;
+      marked[r][c] = true;
+    };
+    const markRowCol = (r, c) => {
+      for (let k = 0; k < SIZE; k++) { mark(r, k); mark(k, c); }
+    };
+    const markAll = () => {
+      for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) mark(r, c);
+    };
+    const markType = (type) => {
+      for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) if (this.board[r][c] === type) mark(r, c);
+    };
+
+    // после свапа: фишка из a оказалась в b и наоборот
+    if (ta === -4 && tb === -4) {
+      markAll();                       // две радуги — полная очистка
+    } else if (ta === -4) {
+      mark(b.r, b.c);                  // радуга из a теперь в b
+      if (tb === -3) markAll();        // радуга + молния
+      else if (tb >= 0) markType(tb);  // радуга + обычная → все фишки этого типа
+      else markAll();
+    } else if (tb === -4) {
+      mark(a.r, a.c);
+      if (ta === -3) markAll();
+      else if (ta >= 0) markType(ta);
+      else markAll();
+    } else {
+      if (ta === -3) markRowCol(b.r, b.c); // молния из a теперь в b
+      if (tb === -3) markRowCol(a.r, a.c); // молния из b теперь в a
+    }
+
+    let anyMarked = false;
+    for (let r = 0; r < SIZE && !anyMarked; r++) for (let c = 0; c < SIZE; c++) if (marked[r][c]) { anyMarked = true; break; }
+    if (!anyMarked) { this.cb.onState?.(this.snapshot()); return; }
+
+    await this.clearMarkedOnce(marked, 0, 80);
+    await this.resolveCascades();
   }
 
   applyGravityAndRefill() {
@@ -251,7 +344,7 @@ export class GameEngine {
           write = r - 1;
           continue;
         }
-        if (v >= 0) {
+        if (v !== -1 && v !== -2) { // обычные фишки и спец-фишки (-3/-4) — твёрдые
           if (write !== r) {
             this.board[write][c] = v;
             movements.push({ fromR: r, fromC: c, toR: write, toC: c, type: v, isNew: false });
@@ -284,6 +377,10 @@ export class GameEngine {
     if (g.type === "vines") {
       const current = this.vinesCleared || 0;
       return { current, target: g.target, done: current >= g.target, text: `Освободить фишки от лозы: ${g.target}` };
+    }
+    if (g.type === "boss") {
+      const current = this.vinesCleared || 0;
+      return { current, target: g.target, done: current >= g.target, text: `Разогнать туман Владыки: ${g.target}` };
     }
     return { current: 0, target: 1, done: false, text: "Цель" };
   }
