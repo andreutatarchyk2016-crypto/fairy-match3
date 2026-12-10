@@ -1,11 +1,11 @@
-import { LEVELS, UPGRADES, GARDENS, TILE_TYPES, STORY_INTRO, STORY_DIALOGUES, DIALOGUE_CHARACTERS, ACHIEVEMENTS, CARDS, RARITY_NAMES } from "./data.js?v=54";
+import { LEVELS, UPGRADES, GARDENS, TILE_TYPES, STORY_INTRO, STORY_DIALOGUES, DIALOGUE_CHARACTERS, ACHIEVEMENTS, CARDS, RARITY_NAMES } from "./data.js?v=55";
 import {
   loadState, saveState, totalStarsEarned, starBank, starsSpent,
   isLevelUnlocked, recordLevelResult, buildUpgrade,
   getBoosterCount, spendBooster, addBoosters,
   canClaimDailyReward, claimDailyReward, nextDailyDay, DAILY_REWARDS, isLocationRewardClaimed, claimLocationReward
-} from "./state.js?v=54";
-import { GameEngine, SIZE } from "./engine.js?v=54";
+} from "./state.js?v=55";
+import { GameEngine, SIZE } from "./engine.js?v=55";
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -643,7 +643,38 @@ const GARDEN_PATH_NODES = [
   [497.3, 326], [474.4, 198.4]
 ];
 const GARDEN_PATH_TREE = [458, 75.2];
-// Крупные цветочные кластеры — на них кружатся бабочки
+
+// Лес: центральная линия тропы и 14 узлов, найденные по img/forest-map.jpg
+const FOREST_PATH_POLY = [
+  [703, 1795], [667, 1748], [745, 1716], [704, 1684], [774, 1652], [770, 1620],
+  [807, 1588], [797, 1556], [735, 1524], [714, 1492], [649, 1460], [618, 1428],
+  [490, 1396], [440, 1364], [367, 1332], [298, 1300], [278, 1268], [273, 1236],
+  [265, 1204], [282, 1172], [319, 1140], [398, 1108], [526, 1076], [570, 1044],
+  [598, 1012], [656, 980], [608, 948], [522, 916], [430, 884], [410, 852],
+  [471, 820], [587, 788], [574, 756], [475, 724], [535, 692], [531, 659], [491, 641]
+];
+// 14 уровней: равные дуговые шаги по тропе (снизу вверх)
+const FOREST_PATH_NODES = [
+  [737, 1710], [769, 1626], [745, 1528], [632, 1443], [497, 1396], [367, 1330],
+  [271, 1236], [340, 1128], [480, 1084], [599, 1008], [581, 936], [443, 887],
+  [491, 811], [558, 749]
+];
+const FOREST_PATH_TREE = [550, 651];
+
+// Карты-тропы: сад и лес рисуются картинкой с узлами уровней на центральной линии
+const PATH_MAPS = {
+  garden: {
+    img: "./img/garden-map.jpg?v=1", w: GARDEN_IMG_W, h: GARDEN_IMG_H,
+    poly: GARDEN_PATH_POLY, nodes: GARDEN_PATH_NODES, tree: GARDEN_PATH_TREE
+  },
+  forest: {
+    img: "./img/forest-map.jpg?v=1", w: 1080, h: 1920,
+    poly: FOREST_PATH_POLY, nodes: FOREST_PATH_NODES, tree: FOREST_PATH_TREE
+  }
+};
+let curPathMap = PATH_MAPS.garden;
+
+// Крупные цветочные кластеры — на них кружутся бабочки
 const GARDEN_BUTTERFLIES = [[644.7, 1472], [961.8, 1819], [133.7, 1691.5]];
 const GARDEN_BIRDS = [
   { y: 11, size: 44, dur: 21, delay: 0, rtl: false },
@@ -678,12 +709,12 @@ let pathFocusId = null;
 let lastCenteredIdx = null;
 let pathHeroEl = null;
 
-function pctX(px) { return ((px / GARDEN_IMG_W) * 100).toFixed(3) + "%"; }
-function pctY(px) { return ((px / GARDEN_IMG_H) * 100).toFixed(3) + "%"; }
+function pctX(px) { return ((px / curPathMap.w) * 100).toFixed(3) + "%"; }
+function pctY(px) { return ((px / curPathMap.h) * 100).toFixed(3) + "%"; }
 
 // Длина дуги дорожки до точки: проекция на полилинию
 function trailLenAt(target) {
-  const P = GARDEN_PATH_POLY;
+  const P = curPathMap.poly;
   let acc = 0, bestD = Infinity, bestL = 0;
   for (let i = 0; i < P.length - 1; i++) {
     const x1 = P[i][0], y1 = P[i][1], x2 = P[i + 1][0], y2 = P[i + 1][1];
@@ -703,9 +734,9 @@ function buildPathTrail(litPt) {
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
   svg.setAttribute("class", "path-trail");
-  svg.setAttribute("viewBox", `0 0 ${GARDEN_IMG_W} ${GARDEN_IMG_H}`);
+  svg.setAttribute("viewBox", `0 0 ${curPathMap.w} ${curPathMap.h}`);
   svg.setAttribute("aria-hidden", "true");
-  const pts = GARDEN_PATH_POLY.map((p) => p.join(",")).join(" ");
+  const pts = curPathMap.poly.map((p) => p.join(",")).join(" ");
   svg.innerHTML =
     '<defs><linearGradient id="trailGold" x1="0" y1="1" x2="0" y2="0">' +
     '<stop offset="0" stop-color="#ff9f3d"/><stop offset=".55" stop-color="#ffd84a"/>' +
@@ -715,8 +746,8 @@ function buildPathTrail(litPt) {
   const done = svg.querySelector(".trail-done");
   // длина полилинии считаем сами: SVG ещё не в DOM, getTotalLength недоступен
   let total = 0;
-  for (let i = 0; i < GARDEN_PATH_POLY.length - 1; i++) {
-    total += Math.hypot(GARDEN_PATH_POLY[i + 1][0] - GARDEN_PATH_POLY[i][0], GARDEN_PATH_POLY[i + 1][1] - GARDEN_PATH_POLY[i][1]);
+  for (let i = 0; i < curPathMap.poly.length - 1; i++) {
+    total += Math.hypot(curPathMap.poly[i + 1][0] - curPathMap.poly[i][0], curPathMap.poly[i + 1][1] - curPathMap.poly[i][1]);
   }
   const lit = litPt ? trailLenAt(litPt) : 0;
   done.style.strokeDasharray = String(total);
@@ -775,6 +806,26 @@ function buildGardenButterflies() {
   return wrap;
 }
 
+// Светлячки леса: мерцают и мягко перепархивают по всей карте
+function buildFireflies() {
+  const wrap = document.createElement("div");
+  wrap.className = "forest-fireflies";
+  wrap.setAttribute("aria-hidden", "true");
+  const pts = [
+    [12, 20], [36, 9], [64, 24], [86, 15], [22, 40], [50, 34], [76, 48],
+    [9, 58], [42, 55], [70, 66], [28, 72], [88, 62], [56, 82], [18, 86], [80, 88]
+  ];
+  pts.forEach(([x, y], i) => {
+    const el = document.createElement("span");
+    el.className = "firefly";
+    el.style.left = x + "%";
+    el.style.top = y + "%";
+    el.style.setProperty("--i", String(i));
+    wrap.appendChild(el);
+  });
+  return wrap;
+}
+
 // Птицы летят поверх всего экрана карты
 function buildGardenSky() {
   const wrap = document.createElement("div");
@@ -809,7 +860,7 @@ function getOrCreateHero() {
 // Героиня стоит на текущем уровне; при прогрессе плавно перешагивает вперёд
 function placeHero(container, idx) {
   const hero = getOrCreateHero();
-  const p = GARDEN_PATH_NODES[idx] || GARDEN_PATH_NODES[0];
+  const p = curPathMap.nodes[idx] || curPathMap.nodes[0];
   const left = pctX(p[0]);
   const top = pctY(p[1]);
   const prevLeft = hero.style.left;
@@ -845,7 +896,7 @@ function renderGardenPath(levels) {
   // размытый фон по бокам от карты
   const backdrop = document.createElement("div");
   backdrop.className = "garden-backdrop";
-  backdrop.style.backgroundImage = "url('./img/garden-map.jpg?v=1')";
+  backdrop.style.backgroundImage = `url('${curPathMap.img}')`;
   wrap.appendChild(backdrop);
 
   const scroll = document.createElement("div");
@@ -856,11 +907,16 @@ function renderGardenPath(levels) {
 
   const bg = document.createElement("div");
   bg.className = "garden-path-bg";
-  bg.style.backgroundImage = "url('./img/garden-map.jpg?v=1')";
+  bg.style.backgroundImage = `url('${curPathMap.img}')`;
   scene.appendChild(bg);
 
-  scene.appendChild(buildFlowerBands());
-  scene.appendChild(buildGardenButterflies());
+  // декор по локации: в саду — цветы и бабочки, в лесу — светлячки
+  if (curPathMap === PATH_MAPS.garden) {
+    scene.appendChild(buildFlowerBands());
+    scene.appendChild(buildGardenButterflies());
+  } else {
+    scene.appendChild(buildFireflies());
+  }
 
   // текущий уровень = первый непрошитый
   const cur = levels.find((l) => isLevelUnlocked(l.id, state) && (state.starsEarned[l.id] || 0) === 0) ||
@@ -872,14 +928,14 @@ function renderGardenPath(levels) {
   const bigTree = doneCount >= levels.length - 1;
   pathFocusId = cur.id;
 
-  const litPt = bigTree ? GARDEN_PATH_TREE : (doneIdx >= 0 ? GARDEN_PATH_NODES[doneIdx] : null);
+  const litPt = bigTree ? curPathMap.tree : (doneIdx >= 0 ? curPathMap.nodes[doneIdx] : null);
   scene.appendChild(buildPathTrail(litPt));
 
   const path = document.createElement("div");
   path.className = "garden-path-nodes";
 
   levels.forEach((level, idx) => {
-    const p = GARDEN_PATH_NODES[idx] || [GARDEN_IMG_W / 2, GARDEN_IMG_H - 220 - idx * 110];
+    const p = curPathMap.nodes[idx] || [curPathMap.w / 2, curPathMap.h - 220 - idx * 110];
     const unlocked = isLevelUnlocked(level.id, state);
     const stars = state.starsEarned[level.id] || 0;
     const isCurrent = level.id === cur.id;
@@ -902,23 +958,25 @@ function renderGardenPath(levels) {
   // Древо-портал в конце сада: растёт с прогрессом и становится большим,
   // когда достигнут последний уровень (13 из 14 пройдены → открыт 14-й)
   const scale = bigTree ? 1.5 : 0.78 + (0.22 * Math.min(doneCount, 12)) / 12;
+  const gi = GARDENS.findIndex((g) => g.id === levels[0].gardenId);
+  const nextGarden = GARDENS[gi + 1];
   const tree = document.createElement("button");
   tree.type = "button";
   tree.className = "path-tree " + (bigTree ? "is-open" : "is-closed");
-  tree.style.left = pctX(GARDEN_PATH_TREE[0]);
-  tree.style.top = pctY(GARDEN_PATH_TREE[1]);
+  tree.style.left = pctX(curPathMap.tree[0]);
+  tree.style.top = pctY(curPathMap.tree[1]);
   tree.style.setProperty("--i", String(levels.length));
   tree.style.setProperty("--tree-scale", scale.toFixed(3));
   tree.disabled = !bigTree;
   tree.innerHTML = `
     <span class="path-tree-icon">🌳</span>
-    <span class="path-tree-label">${bigTree ? "Древо перехода · Лес" : `Древо · ещё ${levels.length - 1 - doneCount} ур.`}</span>
+    <span class="path-tree-label">${bigTree ? (nextGarden ? `Древо перехода · ${nextGarden.name}` : "Древо перехода") : `Древо · ещё ${levels.length - 1 - doneCount} ур.`}</span>
   `;
   tree.addEventListener("click", () => {
-    if (!bigTree) return;
+    if (!bigTree || !nextGarden) return;
     ensureAudio();
     gardenPickedByUser = true;
-    selectedGardenId = "forest";
+    selectedGardenId = nextGarden.id;
     renderMap();
   });
   path.appendChild(tree);
@@ -1035,8 +1093,10 @@ function renderMap() {
 
   const map = $("#levelMap");
   map.innerHTML = "";
-  map.className = "level-map" + (garden.id === "garden" ? " level-map-path" : " level-map-grid");
-  if (garden.id === "garden") {
+  const hasPathMap = Boolean(PATH_MAPS[garden.id]);
+  map.className = "level-map" + (hasPathMap ? " level-map-path" : " level-map-grid");
+  if (hasPathMap) {
+    curPathMap = PATH_MAPS[garden.id];
     map.appendChild(renderGardenPath(levels));
   } else {
     map.appendChild(renderLevelGrid(levels));

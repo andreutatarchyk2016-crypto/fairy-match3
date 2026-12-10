@@ -1033,6 +1033,27 @@ body:has(#screen-game.active) .main-nav { opacity: 0; pointer-events: none; tran
 }
 .garden-path-nodes { z-index: 2; }
 
+/* Светлячки — живой декор лесной карты */
+.forest-fireflies {
+  position: absolute; inset: 0; z-index: 1;
+  pointer-events: none; overflow: hidden;
+}
+.firefly {
+  position: absolute; width: 7px; height: 7px; border-radius: 50%;
+  background: #fff8c4;
+  box-shadow: 0 0 8px 3px rgba(255, 236, 130, 0.85), 0 0 22px 8px rgba(180, 255, 170, 0.35);
+  animation: fireflyDrift 7s ease-in-out infinite alternate, fireflyGlow 2.6s ease-in-out infinite;
+  animation-delay: calc(var(--i) * -0.8s), calc(var(--i) * -0.45s);
+}
+@keyframes fireflyDrift {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(26px, -34px, 0); }
+}
+@keyframes fireflyGlow {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 1; }
+}
+
 /* --- image-based map: blurred backdrop + scrolling scene --- */
 .garden-backdrop {
   position: absolute; inset: -28px; z-index: 0;
