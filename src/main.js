@@ -1,11 +1,11 @@
-import { LEVELS, UPGRADES, GARDENS, TILE_TYPES, STORY_INTRO, STORY_DIALOGUES, DIALOGUE_CHARACTERS, ACHIEVEMENTS, CARDS } from "./data.js?v=51";
+import { LEVELS, UPGRADES, GARDENS, TILE_TYPES, STORY_INTRO, STORY_DIALOGUES, DIALOGUE_CHARACTERS, ACHIEVEMENTS, CARDS, RARITY_NAMES } from "./data.js?v=52";
 import {
   loadState, saveState, totalStarsEarned, starBank, starsSpent,
   isLevelUnlocked, recordLevelResult, buildUpgrade,
   getBoosterCount, spendBooster, addBoosters,
   canClaimDailyReward, claimDailyReward, nextDailyDay, DAILY_REWARDS, isLocationRewardClaimed, claimLocationReward
-} from "./state.js?v=51";
-import { GameEngine, SIZE } from "./engine.js?v=51";
+} from "./state.js?v=52";
+import { GameEngine, SIZE } from "./engine.js?v=52";
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -256,24 +256,181 @@ function showAchievementsModal() {
   $("#modal").classList.remove("hidden");
 }
 
-function renderCardsModal() {
-  const cards = CARDS.map((card) => {
-    const unlocked = !!card.unlock(state);
+// ---- Герои: колода карт (режимы «Колода» / «Сетка», 3D-переворот карты) ----
+let cardsView = "deck"; // "deck" | "grid"
+let deckIndex = 0;
+let gridFlipped = -1; // индекс перевёрнутой карты в режиме сетки (-1 — ни одной)
+
+const RARITY_CLS = ["", "r1", "r2", "r3", "r4", "r5"];
+
+function starsHtml(n) {
+  return `<b>${"★".repeat(n)}</b><i>${"☆".repeat(5 - n)}</i>`;
+}
+
+function cardFrontHtml(card, unlocked) {
+  const r = card.rarity || 3;
+  if (!unlocked) {
     return `
-      <div class="char-card${unlocked ? " is-open" : " is-locked"}">
-        <div class="char-card-art">
-          <img src="${card.img}" alt="${card.name}" loading="lazy">
-          ${unlocked ? "" : '<span class="char-card-lock">🔒</span>'}
+      <div class="cface-art cface-art-locked"><span class="cface-lock">🔒</span></div>
+      <div class="cface-plate">
+        <div class="cface-name">???</div>
+        <div class="cface-stars">${starsHtml(0)}</div>
+      </div>`;
+  }
+  return `
+    <div class="cface-art"><img src="${card.img}" alt="${card.name}" draggable="false"></div>
+    <div class="cface-plate">
+      <div class="cface-name">${card.name}</div>
+      <div class="cface-stars">${starsHtml(r)}</div>
+    </div>`;
+}
+
+function cardBackHtml(card, unlocked) {
+  const r = card.rarity || 3;
+  const rarityLine = `${starsHtml(r)} <em class="${RARITY_CLS[r]}">${RARITY_NAMES[r]}</em>`;
+  if (!unlocked) {
+    return `
+      <div class="cface-back-head">Закрытая карта</div>
+      <div class="cface-back-rarity">${rarityLine}</div>
+      <div class="cface-back-text">${card.hint}</div>
+      <div class="cface-back-foot">Продолжай играть, чтобы открыть</div>`;
+  }
+  return `
+    <div class="cface-back-head ${RARITY_CLS[r]}">${card.name}</div>
+    <div class="cface-back-rarity">${rarityLine}</div>
+    <div class="cface-back-text">${card.desc}</div>
+    <div class="cface-back-foot">Тап — вернуть карту</div>`;
+}
+
+function deckHtml() {
+  const card = CARDS[deckIndex];
+  const unlocked = !!card.unlock(state);
+  const r = card.rarity || 3;
+  const dots = CARDS.map((_, i) =>
+    `<button class="deck-dot${i === deckIndex ? " is-on" : ""}" data-dot="${i}" aria-label="Карта ${i + 1}"></button>`).join("");
+  return `
+    <div class="deck">
+      <div class="deck-stage">
+        <button class="deck-arrow" data-dir="-1" aria-label="Предыдущая карта">‹</button>
+        <div class="deck-view">
+          <div class="deck-card" data-flip="1">
+            <div class="cface deck-front" data-r="${r}">${cardFrontHtml(card, unlocked)}</div>
+            <div class="cface deck-back" data-r="${r}">${cardBackHtml(card, unlocked)}</div>
+          </div>
         </div>
-        <div class="char-card-name">${unlocked ? card.name : "???"}</div>
-        <div class="char-card-desc">${unlocked ? card.desc : card.hint}</div>
+        <button class="deck-arrow" data-dir="1" aria-label="Следующая карта">›</button>
+      </div>
+      <div class="deck-dots">${dots}</div>
+      <div class="deck-page">${deckIndex + 1} / ${CARDS.length}</div>
+    </div>`;
+}
+
+function gridHtml() {
+  const cards = CARDS.map((card, i) => {
+    const unlocked = !!card.unlock(state);
+    const r = card.rarity || 3;
+    return `
+      <div class="grid-card${unlocked ? " is-open" : " is-locked"}${i === gridFlipped ? " is-flipped" : ""}" data-gcard="${i}">
+        <div class="cface gc-front" data-r="${r}">${cardFrontHtml(card, unlocked)}</div>
+        <div class="cface gc-back" data-r="${r}">${cardBackHtml(card, unlocked)}</div>
       </div>`;
   }).join("");
+  return `<div class="cards-grid">${cards}</div>`;
+}
+
+function goDeck(i, dir) {
+  const n = CARDS.length;
+  deckIndex = ((i % n) + n) % n;
+  const area = document.getElementById("cardsArea");
+  if (area && cardsView === "deck") {
+    area.innerHTML = deckHtml();
+    const view = area.querySelector(".deck-view");
+    if (view && dir) view.classList.add(dir > 0 ? "enter-next" : "enter-prev");
+    wireDeckSwipe(area);
+  }
+}
+
+function wireDeckSwipe(root) {
+  const view = root.querySelector(".deck-view");
+  if (!view) return;
+  let x0 = null;
+  view.addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+  view.addEventListener("touchend", (e) => {
+    if (x0 == null) return;
+    const dx = e.changedTouches[0].clientX - x0;
+    x0 = null;
+    if (Math.abs(dx) > 45) goDeck(deckIndex + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
+  }, { passive: true });
+}
+
+function wireCardsModal() {
+  const root = $("#modalReward");
+  if (!root || root._cardsWired) return;
+  root._cardsWired = true;
+  root.addEventListener("click", (e) => {
+    const vt = e.target.closest(".vt-btn");
+    if (vt) {
+      const v = vt.dataset.view;
+      if (v !== cardsView) {
+        cardsView = v;
+        gridFlipped = -1;
+        renderCardsModal();
+      }
+      return;
+    }
+    const dot = e.target.closest(".deck-dot");
+    if (dot) {
+      const i = +dot.dataset.dot;
+      if (i !== deckIndex) goDeck(i, i > deckIndex ? 1 : -1);
+      return;
+    }
+    const arrow = e.target.closest(".deck-arrow");
+    if (arrow) {
+      goDeck(deckIndex + (+arrow.dataset.dir), +arrow.dataset.dir);
+      return;
+    }
+    const gcard = e.target.closest(".grid-card");
+    if (gcard) {
+      const i = +gcard.dataset.gcard;
+      gridFlipped = gridFlipped === i ? -1 : i;
+      root.querySelectorAll(".grid-card").forEach((el, idx) => {
+        el.classList.toggle("is-flipped", idx === gridFlipped);
+      });
+      return;
+    }
+    const flip = e.target.closest("[data-flip]");
+    if (flip) flip.classList.toggle("is-flipped");
+  });
+}
+
+function renderCardsModal() {
   const openCount = CARDS.filter((c) => c.unlock(state)).length;
   $("#modalReward").innerHTML = `
-    <div class="ach-summary">Открыто карточек: ${openCount}/${CARDS.length}</div>
-    <div class="cards-grid">${cards}</div>`;
+    <div class="cards-head">
+      <div class="view-toggle">
+        <button class="vt-btn${cardsView === "deck" ? " is-active" : ""}" data-view="deck">🎴 Колода</button>
+        <button class="vt-btn${cardsView === "grid" ? " is-active" : ""}" data-view="grid">▦ Сетка</button>
+      </div>
+      <div class="cards-opened">Открыто: ${openCount}/${CARDS.length}</div>
+    </div>
+    <div id="cardsArea">${cardsView === "deck" ? deckHtml() : gridHtml()}</div>
+    <div class="cards-hint">${
+      cardsView === "deck"
+        ? "Тап по карте — перевернуть · ‹ › или свайп — листать колоду"
+        : "Тап по карте — перевернуть и увидеть описание и редкость"
+    }</div>`;
+  wireCardsModal();
+  const area = document.getElementById("cardsArea");
+  if (area) wireDeckSwipe(area);
 }
+
+// Стрелки клавиатуры листают колоду, пока открыто окно «Герои»
+document.addEventListener("keydown", (e) => {
+  const m = document.getElementById("modal");
+  if (m.classList.contains("hidden") || cardsView !== "deck" || !document.getElementById("cardsArea")) return;
+  if (e.key === "ArrowLeft") { e.preventDefault(); goDeck(deckIndex - 1, -1); }
+  else if (e.key === "ArrowRight") { e.preventDefault(); goDeck(deckIndex + 1, 1); }
+});
 
 function showCardsModal() {
   ensureAudio();
@@ -281,7 +438,7 @@ function showCardsModal() {
   $("#modalStars").innerHTML = "🃏";
   clearModalArt();
   $("#modalTitle").textContent = "Герои";
-  $("#modalText").textContent = "Коллекция героев Сказочной долины. Проходи уровни — открывай новых!";
+  $("#modalText").textContent = "Коллекция героев долины. Листай колоду и переворачивай карты — на обороте описание и редкость!";
   renderCardsModal();
   const actions = $("#modalActions");
   actions.innerHTML = "";

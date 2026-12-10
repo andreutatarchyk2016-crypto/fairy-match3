@@ -1,4 +1,4 @@
-import { TILE_TYPES, BOARD_SHAPES } from "./data.js?v=51";
+import { TILE_TYPES, BOARD_SHAPES } from "./data.js?v=52";
 
 const SIZE = 8;
 const TYPES = TILE_TYPES.length;

@@ -523,10 +523,12 @@ export const ACHIEVEMENTS = [
 
 // ---------- Карточки персонажей ----------
 export const CARDS = [
-  { id: "lumina",    name: "Люмина",            img: "./img/npc.png",                desc: "Фея света, хранительница красок долины. Верни вместе с ней цвета в мир!", unlock: () => true, hint: "Доступна с самого начала" },
-  { id: "siyaiko",   name: "Сияйко",            img: "./img/chars/siyaiko.png",       desc: "Светлячок-проводник. Подсказывает ходы и знает все тропы Сада.",            unlock: (s) => doneLevels(s) >= 1, hint: "Пройди 1 уровень" },
-  { id: "mist",      name: "Владыка Мглы",      img: "./img/chars/mist-lord.png",     desc: "Украл краски долины. Победи его в битве — и он откроет свою тайну.",       unlock: (s) => bossesBeaten(s) >= 1, hint: "Победи в первой битве (ур. 7)" },
-  { id: "keeper",    name: "Хранитель Берест",  img: "./img/chars/forest-keeper.webp", desc: "Дух древнего леса, хранитель забытых троп и пробуждённой чащи.",           unlock: (s) => (s.starsEarned[14] || 0) > 0, hint: "Открой Зачарованный Лес (ур. 15)" },
-  { id: "nymph",     name: "Нимфа Лумира",      img: "./img/chars/moon-nymph.webp",   desc: "Хранительница Лунного Озера. В её отражениях видно прошлое долины.",       unlock: (s) => (s.starsEarned[28] || 0) > 0, hint: "Открой Лунное Озеро (ур. 29)" },
-  { id: "chronicle", name: "Люмина в тумане",   img: "./img/chars/lumina-story.webp", desc: "Редкая карточка из сюжета: Люмина в первый день великого тумана.",         unlock: (s) => (s.storySeen || []).length >= STORY_DIALOGUES.length, hint: "Прочти все диалоги" },
+  { id: "lumina",    name: "Люмина",            img: "./img/npc.png",                rarity: 3, desc: "Фея света, хранительница красок долины. Верни вместе с ней цвета в мир!", unlock: () => true, hint: "Доступна с самого начала" },
+  { id: "siyaiko",   name: "Сияйко",            img: "./img/chars/siyaiko.png",       rarity: 2, desc: "Светлячок-проводник. Подсказывает ходы и знает все тропы Сада.",            unlock: (s) => doneLevels(s) >= 1, hint: "Пройди 1 уровень" },
+  { id: "mist",      name: "Владыка Мглы",      img: "./img/chars/mist-lord.png",     rarity: 5, desc: "Украл краски долины. Победи его в битве — и он откроет свою тайну.",       unlock: (s) => bossesBeaten(s) >= 1, hint: "Победи в первой битве (ур. 7)" },
+  { id: "keeper",    name: "Хранитель Берест",  img: "./img/chars/forest-keeper.webp", rarity: 3, desc: "Дух древнего леса, хранитель забытых троп и пробуждённой чащи.",           unlock: (s) => (s.starsEarned[14] || 0) > 0, hint: "Открой Зачарованный Лес (ур. 15)" },
+  { id: "nymph",     name: "Нимфа Лумира",      img: "./img/chars/moon-nymph.webp",   rarity: 4, desc: "Хранительница Лунного Озера. В её отражениях видно прошлое долины.",       unlock: (s) => (s.starsEarned[28] || 0) > 0, hint: "Открой Лунное Озеро (ур. 29)" },
+  { id: "chronicle", name: "Люмина в тумане",   img: "./img/chars/lumina-story.webp", rarity: 5, desc: "Легендарная карточка из сюжета: Люмина в первый день великого тумана.",    unlock: (s) => (s.storySeen || []).length >= STORY_DIALOGUES.length, hint: "Прочти все диалоги" },
 ];
+
+export const RARITY_NAMES = ["", "Обычная", "Необычная", "Редкая", "Эпическая", "Легендарная"];
