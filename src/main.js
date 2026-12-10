@@ -1,11 +1,11 @@
-import { LEVELS, UPGRADES, GARDENS, TILE_TYPES, STORY_INTRO, STORY_DIALOGUES, DIALOGUE_CHARACTERS, ACHIEVEMENTS, CARDS, RARITY_NAMES } from "./data.js?v=52";
+import { LEVELS, UPGRADES, GARDENS, TILE_TYPES, STORY_INTRO, STORY_DIALOGUES, DIALOGUE_CHARACTERS, ACHIEVEMENTS, CARDS, RARITY_NAMES } from "./data.js?v=54";
 import {
   loadState, saveState, totalStarsEarned, starBank, starsSpent,
   isLevelUnlocked, recordLevelResult, buildUpgrade,
   getBoosterCount, spendBooster, addBoosters,
   canClaimDailyReward, claimDailyReward, nextDailyDay, DAILY_REWARDS, isLocationRewardClaimed, claimLocationReward
-} from "./state.js?v=52";
-import { GameEngine, SIZE } from "./engine.js?v=52";
+} from "./state.js?v=54";
+import { GameEngine, SIZE } from "./engine.js?v=54";
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -264,7 +264,7 @@ let gridFlipped = -1; // индекс перевёрнутой карты в р�
 const RARITY_CLS = ["", "r1", "r2", "r3", "r4", "r5"];
 
 function starsHtml(n) {
-  return `<b>${"★".repeat(n)}</b><i>${"☆".repeat(5 - n)}</i>`;
+  return Array.from({ length: 5 }, (_, i) => `<span class="star${i < n ? " on" : ""}">★</span>`).join("");
 }
 
 function cardFrontHtml(card, unlocked) {
@@ -287,7 +287,7 @@ function cardFrontHtml(card, unlocked) {
 
 function cardBackHtml(card, unlocked) {
   const r = card.rarity || 3;
-  const rarityLine = `${starsHtml(r)} <em class="${RARITY_CLS[r]}">${RARITY_NAMES[r]}</em>`;
+  const rarityLine = `<span class="cface-stars">${starsHtml(r)}</span><em class="${RARITY_CLS[r]}">${RARITY_NAMES[r]}</em>`;
   if (!unlocked) {
     return `
       <div class="cface-back-head">Закрытая карта</div>
@@ -439,6 +439,9 @@ function showCardsModal() {
   clearModalArt();
   $("#modalTitle").textContent = "Герои";
   $("#modalText").textContent = "Коллекция героев долины. Листай колоду и переворачивай карты — на обороте описание и редкость!";
+  cardsView = "deck"; // всегда открываем колоду с картинкой
+  gridFlipped = -1;
+  deckIndex = 0;
   renderCardsModal();
   const actions = $("#modalActions");
   actions.innerHTML = "";

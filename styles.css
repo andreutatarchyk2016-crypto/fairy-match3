@@ -1504,10 +1504,11 @@ body:has(#screen-game.active) .main-nav { opacity: 0; pointer-events: none; tran
 .cface-lock { font-size: 2.4rem; }
 .cface-plate { padding: 8px 8px 10px; background: rgba(0, 0, 0, 0.5); }
 .cface-name { font-family: "Cinzel Decorative", "Cinzel", serif; font-weight: 700; font-size: 0.98rem; color: var(--text); }
-.cface-stars { margin-top: 3px; font-size: 0.95rem; letter-spacing: 2px; line-height: 1; }
-.cface-stars b { color: #ffd76a; font-weight: 400; }
-.cface-stars i { color: rgba(255, 255, 255, 0.28); font-style: normal; }
-.cface-back { transform: rotateY(180deg); padding: 16px 14px 14px; align-items: center; justify-content: center; gap: 8px; }
+.cface-stars { display: flex; justify-content: center; gap: 3px; margin-top: 3px; font-size: 0.95rem; line-height: 1; }
+.cface-stars .star { color: rgba(255, 255, 255, 0.26); }
+.cface-stars .star.on { color: #ffd76a; text-shadow: 0 0 6px rgba(255, 215, 106, 0.45); }
+.cface-back-rarity .cface-stars { margin-top: 0; font-size: 0.72rem; gap: 2px; }
+.cface-back, .deck-back { transform: rotateY(180deg); padding: 16px 14px 14px; align-items: center; justify-content: center; gap: 8px; }
 .cface-back-head { font-family: "Cinzel Decorative", "Cinzel", serif; font-weight: 700; font-size: 1.02rem; color: var(--text); }
 .cface-back-rarity { font-size: 0.78rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 7px; }
 .cface-back-rarity em { font-style: normal; }
@@ -1559,7 +1560,9 @@ body:has(#screen-game.active) .main-nav { opacity: 0; pointer-events: none; tran
 .gc-back .cface-back-foot { font-size: 0.62rem; }
 .gc-front .cface-name { font-size: 0.86rem; }
 .gc-front .cface-plate { padding: 6px 6px 8px; }
+.gc-front .cface-stars { font-size: 0.8rem; gap: 2px; }
 .gc-front .cface-art img { padding: 8px; }
+.gc-back .cface-stars { font-size: 0.56rem; gap: 1px; }
 
 /* --- Диалоги новых локаций --- */
 .dialogue-char.dlg-keeper { max-height: min(50vh, 420px); }
